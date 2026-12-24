@@ -6,6 +6,7 @@
 
 | 阶段 / 模块 | 状态 | 核心实现 |
 |---|---|---|
+| Phase 7 代码自审 | ✅ | 每日自动代码审查 + 发现持久化 + 结合真实代码在线咨询
 | Phase 1 项目骨架 | ✅ | FastAPI + PostgreSQL 16 (`pgvector` / `pg_trgm`) + Worker + Docker Compose + Bearer 鉴权 + 日志脱敏 |
 | Phase 2 基础对话 | ✅ | 外置 `config/models.yaml` + OpenAI 兼容 Adapter（超时/指数退避重试/主备降级）+ 多轮对话持久化 |
 | Phase 3 个人记忆系统 | ✅ | `Memory` / `Episode` / `UserProfile` + 异步提取 + `pgvector` 与全文混合检索 + 事实与推测分离 + 纠正/删除/导出 |
@@ -89,6 +90,12 @@ sudo docker compose restart agent-api agent-worker
 
 ---
 
+## 代码自审与咨询（Phase 7）
+
+- **定期自审**：Worker 每 24 小时（`SELF_REVIEW_INTERVAL_HOURS` 可调）自动分批审查真实代码（架构/安全/可维护性/性能/测试/部署），报告持久化到 `code_reviews` 表；也可在 Web UI「代码自审」页签一键手动触发。
+- **在线咨询**：在「代码自审」页签直接提问（例如「自修改功能直接在 Worker 里跑 Git 和 pytest 是否合理」），Agent 会结合最新审查发现与相关代码原文回答。
+- 接口：`POST /api/v1/selfreview/start`、`GET /api/v1/selfreview/reviews`、`GET /api/v1/selfreview/reviews/{review_id}`、`POST /api/v1/selfreview/consult`。
+
 ## 自我改造（Self-Edit，层次二）
 
 在 Web UI「自我改造」页签用一句话提交需求（例如「把头像换成一只带呼吸动画的赛博猫头鹰」）后，`agent-worker` 会在 Git 新分支上生成补丁、运行 pytest 门禁，通过后才提交；失败自动回滚并删除分支。
@@ -102,5 +109,5 @@ sudo docker compose restart agent-api agent-worker
 
 ```bash
 sudo docker compose run --rm agent-api pytest -q
-# 当前包含 31 个单元测试与回归测试（配置/鉴权/脱敏/LLM重试降级/多轮对话/事实与推测分离/去重/认知演进/幂等整理/受控工具/数据集导出）
+# 当前包含单元测试与回归测试（配置与鉴权、LLM 重试降级、多轮对话、记忆提取与去重、认知演进与幂等整理、受控工具、自修改门禁、代码自审）
 ```

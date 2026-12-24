@@ -37,6 +37,7 @@ class Settings(BaseSettings):
 
     # 备份加密口令（Phase 5 backup.sh/restore.sh 使用）
     backup_encryption_passphrase: str = ""
+    self_review_interval_hours: int = 24
 
 
 @lru_cache

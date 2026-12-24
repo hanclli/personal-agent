@@ -2,14 +2,17 @@
 import asyncio
 import logging
 import os
+from datetime import datetime, timezone
 import signal
 from uuid import UUID
 
 from adapters.llm.factory import build_chat_provider, build_embedding_provider
 from adapters.storage.memory_repo import PostgresAsyncJobQueue, SQLAlchemyMemoryRepo
 from adapters.storage.selfedit_repo import SQLAlchemySelfEditRepo
+from adapters.storage.selfreview_repo import SQLAlchemySelfReviewRepo
 from core.memory.extractor import MemoryExtractor
 from core.selfedit.editor import SelfEditService
+from core.selfreview.reviewer import CodeReviewService
 from infrastructure.config.models_config import load_models_config
 from infrastructure.config.settings import get_settings
 from infrastructure.database.session import async_session_factory
@@ -77,11 +80,54 @@ async def process_one_job() -> bool:
                     outcome.status,
                     outcome.branch,
                 )
+            elif job_type == "code_review":
+                settings = get_settings()
+                models_cfg = load_models_config()
+                llm = build_chat_provider(models_cfg, api_key=settings.llm_api_key)
+                workspace = os.getenv("SELFEDIT_WORKSPACE", "/workspace")
+                review_repo = SQLAlchemySelfReviewRepo(session)
+                service = CodeReviewService(llm=llm, workspace_root=workspace)
+                outcome = await service.review_codebase()
+                await review_repo.update_review(
+                    UUID(payload["review_id"]),
+                    status="completed",
+                    summary=outcome.summary,
+                    findings=outcome.findings,
+                    report_md=outcome.report_md,
+                )
+                logger.info(
+                    "job=%s code_review done findings=%d batches=%d failed=%d",
+                    job_id,
+                    len(outcome.findings),
+                    outcome.batches,
+                    outcome.failed_batches,
+                )
             await queue.complete(job_id)
         except Exception as exc:
             logger.error("job=%s type=%s failed err=%s", job_id, job_type, type(exc).__name__)
             await queue.fail(job_id, f"{type(exc).__name__}: {exc}")
         return True
+
+
+async def maybe_schedule_review() -> None:
+    try:
+        settings = get_settings()
+        async with async_session_factory() as session:
+            repo = SQLAlchemySelfReviewRepo(session)
+            latest_at = await repo.latest_completed_at()
+            now = datetime.now(timezone.utc)
+            if latest_at is not None:
+                if latest_at.tzinfo is None:
+                    latest_at = latest_at.replace(tzinfo=timezone.utc)
+                if (now - latest_at).total_seconds() < settings.self_review_interval_hours * 3600:
+                    return
+            review_id = await repo.create_review(trigger="scheduled")
+            await PostgresAsyncJobQueue(session).enqueue(
+                "code_review", {"review_id": str(review_id)}
+            )
+            logger.info("scheduled code review enqueued review_id=%s", review_id)
+    except Exception as exc:
+        logger.warning("scheduled review check failed type=%s", type(exc).__name__)
 
 
 async def run() -> None:
@@ -103,6 +149,7 @@ async def run() -> None:
             logger.warning("worker poll error type=%s", type(exc).__name__)
             handled = False
         if not handled:
+            await maybe_schedule_review()
             try:
                 await asyncio.wait_for(_shutdown.wait(), timeout=2.0)
             except asyncio.TimeoutError:

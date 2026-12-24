@@ -69,6 +69,7 @@
   <button class="tab" onclick="switchTab('evolution', this)">认知演进</button>
   <button class="tab" onclick="switchTab('profile', this)">画像与系统</button>
   <button class="tab" onclick="switchTab('selfedit', this)">自我改造</button>
+  <button class="tab" onclick="switchTab('selfreview', this)">代码自审</button>
 </nav>
 
 <main>
@@ -134,6 +135,22 @@
     <div class="status-dot">流程：LLM 生成补丁 → Git 新分支 → pytest 门禁 → 通过后提交；前端改动即时生效，后端改动需运行 deployment/scripts/selfedit-deploy.sh 部署（健康检查失败自动回滚）。仅允许修改 apps/、core/、adapters/、tests/、trainer/。</div>
     <div id="selfeditStatus" class="card"></div>
     <div id="selfeditJobList" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+
+  <!-- Self-Review Page -->
+  <section id="page-selfreview" class="page scroll-page">
+    <div class="toolbar">
+      <button onclick="startReview()">立即审查我的代码</button>
+      <button class="secondary" onclick="loadReviews()">刷新报告</button>
+      <span id="reviewStatus" class="status-dot">Worker 每 24 小时自动审查一次，也可随时手动触发。</span>
+    </div>
+    <div id="reviewFindings" style="display:flex;flex-direction:column;gap:10px;"></div>
+    <h3 style="margin:12px 0 6px 0">咨询代码合理性</h3>
+    <div class="toolbar">
+      <textarea id="consultQuestion" placeholder="例如：我觉得自修改功能直接在 Worker 里跑 Git 和 pytest 不合理，有什么建议？" style="width:620px;height:46px"></textarea>
+      <button onclick="consultCode()">咨询</button>
+    </div>
+    <div id="consultAnswer" class="card" style="white-space:pre-wrap"></div>
   </section>
 </main>
 
@@ -373,7 +390,56 @@ async function loadSelfEditJobs() {
     el.appendChild(c);
   });
 }
+
+function severityBadge(sev) {
+  const colors = { high: "#7f1d1d", medium: "#78350f", low: "#1e3a8a", info: "#334155" };
+  const label = { high: "高", medium: "中", low: "低", info: "信息" };
+  return "<span class="badge" style="background:" + (colors[sev] || colors.low) + ";color:#fff">" + (label[sev] || sev) + "</span>";
+}
+async function startReview() {
+  const st = document.getElementById("reviewStatus");
+  st.textContent = "审查任务已提交，分批阅读代码中（通常需要 1~4 分钟）...";
+  const res = await api("/api/v1/selfreview/start", { method: "POST" });
+  const rid = res.review_id;
+  const timer = setInterval(async () => {
+    try {
+      const r = await api("/api/v1/selfreview/reviews/" + rid);
+      if (r.status === "completed" || r.status === "failed") {
+        clearInterval(timer);
+        st.textContent = r.status === "completed" ? "审查完成" : "审查失败：" + r.error;
+        loadReviews();
+      }
+    } catch (e) { }
+  }, 5000);
+}
+async function loadReviews() {
+  const list = await api("/api/v1/selfreview/reviews");
+  const el = document.getElementById("reviewFindings");
+  el.innerHTML = "";
+  if (!list.length) { el.textContent = "暂无审查报告，点击「立即审查我的代码」生成第一份。"; return; }
+  const latest = list[0];
+  const head = document.createElement("div");
+  head.className = "card";
+  const s = latest.summary || {};
+  head.textContent = "最新报告 · " + latest.status + " · 触发：" + latest.trigger + " · 文件批次：" + (s.batches || "-") + " · 发现：" + (s.total || 0) + "（高 " + (s.high || 0) + " / 中 " + (s.medium || 0) + " / 低 " + (s.low || 0) + "）";
+  el.appendChild(head);
+  (latest.findings || []).forEach(f => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = "<div>" + severityBadge(f.severity) + "<span class="badge b-type">" + f.category + "</span><span class="status-dot">" + f.file + "</span></div><div><strong>" + f.title + "</strong></div><div>" + (f.detail || "") + "</div><div class="status-dot">建议：" + (f.suggestion || "") + "</div>";
+    el.appendChild(c);
+  });
+}
+async function consultCode() {
+  const q = document.getElementById("consultQuestion").value.trim();
+  if (!q) return;
+  const box = document.getElementById("consultAnswer");
+  box.textContent = "思考中（会结合最新审查发现与相关代码回答）...";
+  const res = await api("/api/v1/selfreview/consult", { method: "POST", body: JSON.stringify({ question: q }) });
+  box.textContent = res.answer;
+}
 if (TOKEN) initAll();
+
 
 </script>
 </body>
