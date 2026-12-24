@@ -267,7 +267,9 @@ class SelfEditService:
                 error="pytest gate failed; changes rolled back and branch deleted",
             )
 
-        ws.git("add", "apps", "core", "adapters", "tests", "trainer")
+        existing_dirs = [d for d in ("apps", "core", "adapters", "tests", "trainer") if (ws.root / d).exists()]
+        if existing_dirs:
+            ws.git("add", *existing_dirs)
         commit = ws.git("commit", "-m", f"selfedit: {summary[:80]}")
         if commit.returncode != 0:
             ws.clean_worktree()
