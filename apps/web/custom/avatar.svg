@@ -1,33 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Pixel owl avatar">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Flat Shiba Inu with sunglasses">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#8b5cf6"/>
-      <stop offset="100%" stop-color="#3b82f6"/>
-    </linearGradient>
     <style>
-      @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
-      @keyframes blink { 0%, 49%, 51%, 100% { opacity: 1; } 50% { opacity: 0; } }
-      .owl-body { animation: breathe 4s ease-in-out infinite; }
-      .owl-eye { animation: blink 5s infinite; }
+      @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+      .shiba { animation: float 4s ease-in-out infinite; }
+      .sunglasses { fill: #1e293b; }
+      .eye { fill: #f97316; }
+      .pupil { fill: #1e293b; }
+      .nose { fill: #dc2626; }
+      .mouth { fill: #1e293b; }
+      .ear { fill: #f97316; }
+      .face { fill: #fb923c; }
+      .head { fill: #f97316; }
+      .body { fill: #f97316; }
+      .tail { fill: #f97316; }
+      .leg { fill: #f97316; }
+      .paw { fill: #1e293b; }
     </style>
   </defs>
   <!-- Body -->
-  <circle cx="50" cy="50" r="48" fill="url(#bg)" class="owl-body"/>
-  <!-- Head outline (pixel style) -->
-  <path d="M30,35 L40,25 L60,25 L70,35 L72,45 L68,55 L62,62 L50,68 L38,62 L32,55 L28,45 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1"/>
-  <!-- Eyes (square pixels) -->
-  <rect x="38" y="42" width="8" height="8" fill="#ffffff" class="owl-eye"/>
-  <rect x="54" y="42" width="8" height="8" fill="#ffffff" class="owl-eye"/>
-  <!-- Pupils (smaller squares, centered) -->
-  <rect x="42" y="46" width="4" height="4" fill="#1e293b"/>
-  <rect x="58" y="46" width="4" height="4" fill="#1e293b"/>
-  <!-- Beak (pixel triangle) -->
-  <polygon points="46,58 50,66 54,58" fill="#ec4899"/>
-  <!-- Feet (two small blocks) -->
-  <rect x="42" y="72" width="4" height="4" fill="#3b82f6"/>
-  <rect x="54" y="72" width="4" height="4" fill="#3b82f6"/>
-  <!-- Top feathers (3 pixel blocks) -->
-  <rect x="44" y="22" width="4" height="4" fill="#8b5cf6"/>
-  <rect x="48" y="20" width="4" height="4" fill="#8b5cf6"/>
-  <rect x="52" y="22" width="4" height="4" fill="#8b5cf6"/>
+  <circle cx="50" cy="50" r="48" fill="#f97316" class="shiba"/>
+  <!-- Head -->
+  <ellipse cx="50" cy="42" rx="22" ry="20" fill="#f97316" class="head"/>
+  <!-- Face -->
+  <ellipse cx="50" cy="44" rx="16" ry="14" fill="#fb923c" class="face"/>
+  <!-- Left ear -->
+  <path d="M32,28 Q28,20 32,16 Q36,20 32,28 Z" class="ear"/>
+  <!-- Right ear -->
+  <path d="M68,28 Q72,20 68,16 Q64,20 68,28 Z" class="ear"/>
+  <!-- Sunglasses frame -->
+  <rect x="36" y="38" width="28" height="12" rx="2" class="sunglasses"/>
+  <!-- Left lens -->
+  <circle cx="44" cy="44" r="4" class="eye"/>
+  <circle cx="44" cy="44" r="1.5" class="pupil"/>
+  <!-- Right lens -->
+  <circle cx="56" cy="44" r="4" class="eye"/>
+  <circle cx="56" cy="44" r="1.5" class="pupil"/>
+  <!-- Nose -->
+  <ellipse cx="50" cy="48" rx="2.5" ry="1.8" class="nose"/>
+  <!-- Mouth -->
+  <path d="M45,52 Q50,56 55,52" stroke="#1e293b" stroke-width="1.2" fill="none" class="mouth"/>
+  <!-- Tail -->
+  <path d="M70,50 Q80,40 78,60 Q76,70 70,50 Z" class="tail"/>
+  <!-- Legs -->
+  <rect x="42" y="68" width="4" height="10" class="leg"/>
+  <rect x="54" y="68" width="4" height="10" class="leg"/>
+  <!-- Paws -->
+  <rect x="40" y="76" width="8" height="2" class="paw"/>
+  <rect x="52" y="76" width="8" height="2" class="paw"/>
 </svg>
