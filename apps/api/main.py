@@ -9,6 +9,7 @@ from apps.api.routes.chat import router as chat_router
 from apps.api.routes.evolution import router as evolution_router
 from apps.api.routes.graph import router as graph_router
 from apps.api.routes.memory import router as memory_router
+from apps.api.routes.selfedit import router as selfedit_router
 from infrastructure.config.settings import get_settings
 from infrastructure.database.session import check_database
 from infrastructure.observability.logging import RedactingFilter, configure_logging
@@ -24,6 +25,7 @@ app.include_router(chat_router)
 app.include_router(memory_router)
 app.include_router(evolution_router)
 app.include_router(graph_router)
+app.include_router(selfedit_router)
 
 
 @app.exception_handler(Exception)

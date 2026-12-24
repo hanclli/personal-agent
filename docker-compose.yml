@@ -47,9 +47,12 @@ services:
       - ./config/.env
     environment:
       PYTHONUNBUFFERED: "1"
+      SELFEDIT_WORKSPACE: "/workspace"
     volumes:
       - ./config:/app/config:ro
       - ./logs:/app/logs
+      - ./:/workspace
+      - /data/home/hanclli/.ssh/personal_agent_deploy:/root/.ssh/id_ed25519:ro
     depends_on:
       postgres:
         condition: service_healthy

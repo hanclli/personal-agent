@@ -89,9 +89,18 @@ sudo docker compose restart agent-api agent-worker
 
 ---
 
+## 自我改造（Self-Edit，层次二）
+
+在 Web UI「自我改造」页签用一句话提交需求（例如「把头像换成一只带呼吸动画的赛博猫头鹰」）后，`agent-worker` 会在 Git 新分支上生成补丁、运行 pytest 门禁，通过后才提交；失败自动回滚并删除分支。
+
+- 仅允许修改白名单目录：`apps/`、`core/`、`adapters/`、`tests/`、`trainer/`；严禁修改 `config/`、密钥、部署脚本与迁移。
+- 前端改动（`apps/web/`）提交后经 Nginx 立即生效；后端改动状态为 `ready_to_deploy`，在宿主机执行 `./deployment/scripts/selfedit-deploy.sh <branch>` 完成重建部署（健康检查失败自动回滚到上一分支）。
+- 接口：`POST /api/v1/selfedit/propose`、`GET /api/v1/selfedit/jobs`、`GET /api/v1/selfedit/jobs/{job_id}`。
+- 任务记录表为 Alembic 迁移 `0005` 创建的 `selfedit_jobs`。
+
 ## 运行自动化测试
 
 ```bash
 sudo docker compose run --rm agent-api pytest -q
-# 当前包含 29 个单元测试与回归测试（配置/鉴权/脱敏/LLM重试降级/多轮对话/事实与推测分离/去重/认知演进/幂等整理/受控工具/数据集导出）
+# 当前包含 31 个单元测试与回归测试（配置/鉴权/脱敏/LLM重试降级/多轮对话/事实与推测分离/去重/认知演进/幂等整理/受控工具/数据集导出）
 ```

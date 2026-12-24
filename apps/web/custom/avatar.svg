@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Personal Agent avatar">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <circle cx="50" cy="50" r="48" fill="url(#bg)"/>
+  <path d="M28 30 L38 42 L62 42 L72 30 L70 55 Q50 78 30 55 Z" fill="#f8fafc"/>
+  <circle cx="41" cy="54" r="5" fill="#0f172a"/>
+  <circle cx="59" cy="54" r="5" fill="#0f172a"/>
+  <circle cx="42.5" cy="52.5" r="1.6" fill="#fff"/>
+  <circle cx="60.5" cy="52.5" r="1.6" fill="#fff"/>
+  <path d="M46 64 Q50 68 54 64" stroke="#0f172a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="34" cy="62" r="4" fill="#fda4af" opacity="0.8"/>
+  <circle cx="66" cy="62" r="4" fill="#fda4af" opacity="0.8"/>
+  <style>
+    @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+    svg { transform-origin: center; animation: breathe 3s ease-in-out infinite; }
+  </style>
+</svg>

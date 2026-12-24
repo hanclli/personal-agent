@@ -55,7 +55,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">Personal Agent Runtime</div>
+  <div style="display:flex;align-items:center;gap:10px"><img id="agentAvatar" src="/custom/avatar.svg" alt="Agent Avatar" style="width:36px;height:36px;border-radius:999px;border:1px solid #334155;background:#1e293b" onerror="this.remove()" /><div class="brand">Personal Agent Runtime</div></div>
   <div class="auth-bar">
     <span id="statusText" class="status-dot">未连接</span>
     <input id="tokenInput" type="password" placeholder="输入 AGENT_API_TOKEN" style="width:240px" />
@@ -68,6 +68,7 @@
   <button class="tab" onclick="switchTab('memories', this)">长期记忆</button>
   <button class="tab" onclick="switchTab('evolution', this)">认知演进</button>
   <button class="tab" onclick="switchTab('profile', this)">画像与系统</button>
+  <button class="tab" onclick="switchTab('selfedit', this)">自我改造</button>
 </nav>
 
 <main>
@@ -121,6 +122,18 @@
     <pre id="modelsBox" class="card" style="overflow-x:auto;font-size:12px;"></pre>
     <h3 style="margin:6px 0">长期用户画像（可追溯记忆来源）</h3>
     <div id="profileList" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+
+  <!-- Self-Edit Page -->
+  <section id="page-selfedit" class="page scroll-page">
+    <div class="toolbar">
+      <textarea id="selfeditRequest" placeholder="用一句话描述想要的改动，例如：把头像换成一只带呼吸动画的赛博猫头鹰" style="width:520px;height:42px"></textarea>
+      <button onclick="submitSelfEdit()">提交自修改</button>
+      <button class="secondary" onclick="loadSelfEditJobs()">刷新记录</button>
+    </div>
+    <div class="status-dot">流程：LLM 生成补丁 → Git 新分支 → pytest 门禁 → 通过后提交；前端改动即时生效，后端改动需运行 deployment/scripts/selfedit-deploy.sh 部署（健康检查失败自动回滚）。仅允许修改 apps/、core/、adapters/、tests/、trainer/。</div>
+    <div id="selfeditStatus" class="card"></div>
+    <div id="selfeditJobList" style="display:flex;flex-direction:column;gap:10px;"></div>
   </section>
 </main>
 
@@ -325,7 +338,43 @@ async function exportData() {
   a.download = "personal-agent-export.json";
   a.click();
 }
+
+async function submitSelfEdit() {
+  const req = document.getElementById("selfeditRequest").value.trim();
+  if (!req) return;
+  const st = document.getElementById("selfeditStatus");
+  st.textContent = "已提交，等待 Worker 处理（生成补丁 + 跑测试，通常需要 30~90 秒）...";
+  const res = await api("/api/v1/selfedit/propose", { method: "POST", body: JSON.stringify({ request: req }) });
+  const jobId = res.job_id;
+  const timer = setInterval(async () => {
+    try {
+      const job = await api("/api/v1/selfedit/jobs/" + jobId);
+      st.textContent = "状态：" + job.status + " · 分支：" + (job.branch || "-") + " · " + (job.summary || job.error || "");
+      if (job.status !== "pending" && job.status !== "running") {
+        clearInterval(timer);
+        loadSelfEditJobs();
+        if (job.status === "applied_frontend") {
+          const av = document.getElementById("agentAvatar");
+          if (av) av.src = "/custom/avatar.svg?v=" + Date.now();
+        }
+      }
+    } catch (e) { }
+  }, 3000);
+}
+async function loadSelfEditJobs() {
+  const jobs = await api("/api/v1/selfedit/jobs");
+  const el = document.getElementById("selfeditJobList");
+  el.innerHTML = "";
+  if (!jobs.length) { el.textContent = "暂无自修改记录"; return; }
+  jobs.forEach(j => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.textContent = j.status + " · " + (j.branch || "-") + " · " + j.request + " · 改动：" + ((j.changed_files || []).join(", ") || "-");
+    el.appendChild(c);
+  });
+}
 if (TOKEN) initAll();
+
 </script>
 </body>
 </html>
