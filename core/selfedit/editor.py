@@ -103,7 +103,7 @@ class GitWorkspace:
                 "ssh -i /root/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
             )
         return subprocess.run(
-            ["git", "-c", f"safe.directory={self.root}", "-C", str(self.root), *args],
+            ["git", "-c", f"safe.directory={self.root}", "-c", "user.name=personal-agent-selfedit", "-c", "user.email=selfedit@personal-agent.local", "-C", str(self.root), *args],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -115,8 +115,9 @@ class GitWorkspace:
         return res.stdout.strip() if res.returncode == 0 else "main"
 
     def clean_worktree(self) -> None:
-        self.git("checkout", "--", ".")
+        self.git("checkout", "-f", "HEAD")
         self.git("clean", "-fd", "apps", "core", "adapters", "tests", "trainer")
+        self.git("restore", "--staged", "--worktree", "--", "apps", "core", "adapters", "tests", "trainer")
 
 
 class SelfEditService:
@@ -205,6 +206,9 @@ class SelfEditService:
     async def propose(self, request_text: str) -> SelfEditOutcome:
         ws = self._ws
         previous_branch = ws.current_branch()
+        dirty = ws.git("status", "--porcelain", "--", "apps", "core", "adapters", "tests", "trainer")
+        if dirty.returncode == 0 and dirty.stdout.strip():
+            return SelfEditOutcome(status="dirty_worktree", error="workspace has uncommitted changes in whitelist dirs: " + dirty.stdout.strip()[:500])
         context = self._select_context(request_text)
         user_prompt = f"用户需求：{request_text}\n\n现有代码上下文：{context}"
 
