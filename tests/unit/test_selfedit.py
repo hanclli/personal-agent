@@ -55,6 +55,8 @@ def _init_git_repo(root: Path) -> None:
     (root / "apps" / "web" / "index.html").write_text("<title>old</title>", encoding="utf-8")
     (root / "tests" / "unit").mkdir(parents=True, exist_ok=True)
     (root / "tests" / "unit" / "test_smoke.py").write_text("def test_smoke():\n    assert True\n", encoding="utf-8")
+    (root / "tests" / "regression").mkdir(parents=True, exist_ok=True)
+    (root / "tests" / "regression" / ".gitkeep").write_text("", encoding="utf-8")
     for cmd in (
         ["git", "init", "-b", "main"],
         ["git", "config", "user.email", "test@example.com"],
