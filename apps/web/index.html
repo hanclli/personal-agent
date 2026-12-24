@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Personal Agent — 长期记忆与认知演进工作台</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel-2: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --accent-2: #0284c7;
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --purple: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: var(--panel-2); border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 16px; color: var(--accent); letter-spacing: 0.3px; }
+  .auth-bar { display: flex; gap: 8px; align-items: center; }
+  input, textarea, select { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+  button { background: var(--accent-2); color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  button:hover { opacity: 0.9; }
+  button.secondary { background: var(--panel); border: 1px solid var(--border); color: var(--text); }
+  button.danger { background: #7f1d1d; }
+  button.success { background: #166534; }
+  nav { display: flex; gap: 6px; padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  nav button.tab { background: transparent; color: var(--muted); border: 1px solid transparent; }
+  nav button.tab.active { background: var(--panel-2); color: var(--accent); border-color: var(--border); }
+  main { flex: 1; overflow: hidden; display: flex; }
+  .page { display: none; width: 100%; height: 100%; overflow: hidden; }
+  .page.active { display: flex; }
+  /* Chat */
+  .sidebar { width: 250px; background: var(--panel-2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow-y: auto; }
+  .conv-item { padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv-item:hover, .conv-item.active { background: var(--panel); color: var(--text); border-color: var(--border); }
+  .chat-main { flex: 1; display: flex; flex-direction: column; height: 100%; }
+  .messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 78%; padding: 10px 14px; border-radius: 10px; line-height: 1.55; font-size: 14px; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--accent-2); color: #fff; }
+  .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+  .msg-meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .composer { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--panel-2); }
+  .composer textarea { flex: 1; resize: none; height: 46px; }
+  /* Content pages */
+  .scroll-page { flex-direction: column; padding: 18px; overflow-y: auto; gap: 14px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 6px; }
+  .b-fact { background: #14532d; color: #86efac; }
+  .b-subj { background: #1e3a8a; color: #93c5fd; }
+  .b-inf  { background: #78350f; color: #fcd34d; }
+  .b-type { background: #3b0764; color: #d8b4fe; }
+  .b-stat { background: #334155; color: #cbd5e1; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .status-dot { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Personal Agent Runtime</div>
+  <div class="auth-bar">
+    <span id="statusText" class="status-dot">未连接</span>
+    <input id="tokenInput" type="password" placeholder="输入 AGENT_API_TOKEN" style="width:240px" />
+    <button onclick="saveToken()">连接</button>
+  </div>
+</header>
+
+<nav>
+  <button class="tab active" onclick="switchTab('chat', this)">对话</button>
+  <button class="tab" onclick="switchTab('memories', this)">长期记忆</button>
+  <button class="tab" onclick="switchTab('evolution', this)">认知演进</button>
+  <button class="tab" onclick="switchTab('profile', this)">画像与系统</button>
+</nav>
+
+<main>
+  <!-- Chat Page -->
+  <section id="page-chat" class="page active">
+    <aside class="sidebar">
+      <button onclick="newConversation()">+ 新建会话</button>
+      <div id="convList"></div>
+    </aside>
+    <div class="chat-main">
+      <div id="msgList" class="messages">
+        <div class="msg assistant">欢迎使用 Personal Agent。请在顶部输入 API Token 并点击「连接」开始对话。</div>
+      </div>
+      <div class="composer">
+        <textarea id="chatInput" placeholder="输入消息...（Ctrl+Enter 发送）"></textarea>
+        <button id="sendBtn" onclick="sendChat()">发送</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Memories Page -->
+  <section id="page-memories" class="page scroll-page">
+    <div class="toolbar">
+      <input id="memQuery" placeholder="混合检索（语义 + 关键词）..." style="width:280px" />
+      <button onclick="searchMemories()">检索</button>
+      <button class="secondary" onclick="loadMemories()">全部记忆</button>
+    </div>
+    <div id="memList" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+
+  <!-- Evolution Page -->
+  <section id="page-evolution" class="page scroll-page">
+    <div class="toolbar">
+      <button onclick="loadEvolution()">刷新演进与观点</button>
+      <button class="secondary" onclick="triggerConsolidate()">执行幂等记忆整理</button>
+      <span id="consolidateMsg" class="status-dot"></span>
+    </div>
+    <h3 style="margin:6px 0">认知演进时间线（CognitiveEvolution）</h3>
+    <div id="evoList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    <h3 style="margin:6px 0">观点历史（Beliefs）</h3>
+    <div id="beliefList" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+
+  <!-- Profile & System Page -->
+  <section id="page-profile" class="page scroll-page">
+    <div class="toolbar">
+      <button onclick="loadProfileAndModels()">刷新</button>
+      <button class="secondary" onclick="exportData()">导出个人数据 JSON</button>
+    </div>
+    <h3 style="margin:6px 0">当前模型配置</h3>
+    <pre id="modelsBox" class="card" style="overflow-x:auto;font-size:12px;"></pre>
+    <h3 style="margin:6px 0">长期用户画像（可追溯记忆来源）</h3>
+    <div id="profileList" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+</main>
+
+<script>
+let TOKEN = localStorage.getItem("pa_token") || "";
+let currentConvId = null;
+document.getElementById("tokenInput").value = TOKEN;
+
+function headers() {
+  return { "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json" };
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
+  if (!res.ok) throw new Error("HTTP " + res.status + ": " + (await res.text()));
+  return res.json();
+}
+function saveToken() {
+  TOKEN = document.getElementById("tokenInput").value.trim();
+  localStorage.setItem("pa_token", TOKEN);
+  initAll();
+}
+function switchTab(name, btn) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll("nav .tab").forEach(b => b.classList.remove("active"));
+  document.getElementById("page-" + name).classList.add("active");
+  btn.classList.add("active");
+  if (name === "memories") loadMemories();
+  if (name === "evolution") loadEvolution();
+  if (name === "profile") loadProfileAndModels();
+}
+async function initAll() {
+  if (!TOKEN) return;
+  try {
+    const models = await api("/api/v1/models");
+    document.getElementById("statusText").textContent = "已连接 · " + models.chat.primary.model;
+    document.getElementById("statusText").style.color = "#86efac";
+    await loadConversations();
+  } catch (e) {
+    document.getElementById("statusText").textContent = "连接失败（检查 Token）";
+    document.getElementById("statusText").style.color = "#fca5a5";
+  }
+}
+async function loadConversations() {
+  const list = await api("/api/v1/conversations");
+  const el = document.getElementById("convList");
+  el.innerHTML = "";
+  list.forEach(c => {
+    const d = document.createElement("div");
+    d.className = "conv-item" + (c.conversation_id === currentConvId ? " active" : "");
+    d.textContent = c.title || c.conversation_id.slice(0, 8);
+    d.onclick = () => selectConversation(c.conversation_id);
+    el.appendChild(d);
+  });
+}
+function newConversation() {
+  currentConvId = null;
+  document.getElementById("msgList").innerHTML = '<div class="msg assistant">已新建空白会话，直接输入消息即可开始。</div>';
+  loadConversations();
+}
+async function selectConversation(cid) {
+  currentConvId = cid;
+  await loadConversations();
+  const msgs = await api(`/api/v1/conversations/${cid}/messages`);
+  const el = document.getElementById("msgList");
+  el.innerHTML = "";
+  msgs.forEach(m => appendMsg(m.role, m.content, m.metadata));
+}
+function appendMsg(role, content, meta = {}) {
+  const el = document.getElementById("msgList");
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.textContent = content;
+  if (role === "assistant" && (meta.model || (meta.retrieved_memory_ids && meta.retrieved_memory_ids.length))) {
+    const m = document.createElement("div");
+    m.className = "msg-meta";
+    const memCount = (meta.retrieved_memory_ids || []).length;
+    m.textContent = `模型: ${meta.model || "-"} · 命中记忆: ${memCount} 条`;
+    d.appendChild(m);
+  }
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+async function sendChat() {
+  const input = document.getElementById("chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  appendMsg("user", text);
+  const btn = document.getElementById("sendBtn");
+  btn.disabled = true; btn.textContent = "思考中...";
+  try {
+    const res = await api("/api/v1/chat", {
+      method: "POST",
+      body: JSON.stringify({ conversation_id: currentConvId, content: text })
+    });
+    currentConvId = res.conversation_id;
+    appendMsg("assistant", res.reply, { model: res.model, retrieved_memory_ids: res.retrieved_memory_ids });
+    loadConversations();
+  } catch (e) {
+    appendMsg("assistant", "请求失败：" + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "发送";
+  }
+}
+document.getElementById("chatInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendChat();
+});
+function sourceBadge(st) {
+  if (st === "user_fact" || st === "user_confirmed") return `<span class="badge b-fact">${st}</span>`;
+  if (st === "ai_inference") return `<span class="badge b-inf">${st}</span>`;
+  return `<span class="badge b-subj">${st}</span>`;
+}
+function renderMemories(items) {
+  const el = document.getElementById("memList");
+  el.innerHTML = items.length ? "" : "<div class='status-dot'>暂无记忆</div>";
+  items.forEach(item => {
+    const m = item.memory || item;
+    const score = item.score !== undefined ? ` · 相关度 ${item.score}` : "";
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="row">
+        <div>${sourceBadge(m.source_type)}<span class="badge b-type">${m.memory_type}</span><span class="badge b-stat">${m.status}</span><span class="status-dot">${m.topic || ""}${score}</span></div>
+        <div style="display:flex;gap:6px">
+          ${m.status === "pending_confirmation" ? `<button class="success" onclick="confirmMemory('${m.memory_id}')">确认</button>` : ""}
+          <button class="danger" onclick="deleteMemory('${m.memory_id}')">删除</button>
+        </div>
+      </div>
+      <div>${m.content}</div>
+    `;
+    el.appendChild(card);
+  });
+}
+async function loadMemories() { renderMemories(await api("/api/v1/memories")); }
+async function searchMemories() {
+  const q = document.getElementById("memQuery").value.trim();
+  if (!q) return loadMemories();
+  renderMemories(await api("/api/v1/memories/search?q=" + encodeURIComponent(q)));
+}
+async function confirmMemory(id) {
+  await api(`/api/v1/memories/${id}`, { method: "PATCH", body: JSON.stringify({ status: "active", source_type: "user_confirmed" }) });
+  loadMemories();
+}
+async function deleteMemory(id) {
+  await api(`/api/v1/memories/${id}`, { method: "DELETE" });
+  loadMemories();
+}
+async function loadEvolution() {
+  const [evos, beliefs] = await Promise.all([api("/api/v1/evolutions"), api("/api/v1/beliefs")]);
+  const evoEl = document.getElementById("evoList");
+  evoEl.innerHTML = evos.length ? "" : "<div class='status-dot'>暂无认知演进记录</div>";
+  evos.forEach(e => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `
+      <div class="row">
+        <div><span class="badge b-type">${e.topic}</span><span class="badge b-stat">${e.status}</span></div>
+        <div style="display:flex;gap:6px">
+          ${e.status === "pending_confirmation" ? `<button class="success" onclick="decideEvo('${e.evolution_id}','confirm')">确认</button><button class="danger" onclick="decideEvo('${e.evolution_id}','reject')">拒绝</button>` : ""}
+        </div>
+      </div>
+      <div><strong>旧观点：</strong>${e.previous_statement}</div>
+      <div><strong>新观点：</strong>${e.current_statement}</div>
+      <div class="status-dot">原因：${e.change_reason}</div>
+    `;
+    evoEl.appendChild(c);
+  });
+  const bEl = document.getElementById("beliefList");
+  bEl.innerHTML = beliefs.length ? "" : "<div class='status-dot'>暂无观点记录</div>";
+  beliefs.forEach(b => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `<div><span class="badge b-type">${b.topic}</span><span class="badge b-stat">${b.status}</span></div><div>${b.statement}</div>`;
+    bEl.appendChild(c);
+  });
+}
+async function decideEvo(id, action) {
+  await api(`/api/v1/evolutions/${id}/${action}`, { method: "POST" });
+  loadEvolution();
+}
+async function triggerConsolidate() {
+  const res = await api("/api/v1/consolidate", { method: "POST" });
+  document.getElementById("consolidateMsg").textContent = res.skipped ? "本次窗口已整理（幂等跳过）" : `整理完成，扫描 ${res.memories_scanned} 条记忆`;
+}
+async function loadProfileAndModels() {
+  const [models, prof] = await Promise.all([api("/api/v1/models"), api("/api/v1/profile")]);
+  document.getElementById("modelsBox").textContent = JSON.stringify(models, null, 2);
+  const el = document.getElementById("profileList");
+  el.innerHTML = prof.length ? "" : "<div class='status-dot'>暂无画像条目</div>";
+  prof.forEach(p => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `<div>${sourceBadge(p.source_type)}<span class="badge b-type">${p.category}</span> <strong>${p.item_key}</strong>: ${JSON.stringify(p.item_value)}</div>`;
+    el.appendChild(c);
+  });
+}
+async function exportData() {
+  const data = await api("/api/v1/export");
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "personal-agent-export.json";
+  a.click();
+}
+if (TOKEN) initAll();
+</script>
+</body>
+</html>

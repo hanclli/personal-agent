@@ -1,0 +1,20 @@
+chat:
+  primary:
+    provider: openai_compatible
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    model: "qwen-plus"
+    timeout: 60
+    max_retries: 2
+  fallback:
+    provider: openai_compatible
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    model: "qwen-turbo"
+    timeout: 60
+    max_retries: 1
+
+embedding:
+  active:
+    provider: openai_compatible
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    model: "text-embedding-v3"
+    dimensions: 1024
