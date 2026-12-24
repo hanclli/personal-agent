@@ -88,12 +88,14 @@ async def process_one_job() -> bool:
                 review_repo = SQLAlchemySelfReviewRepo(session)
                 service = CodeReviewService(llm=llm, workspace_root=workspace)
                 outcome = await service.review_codebase()
+                all_failed = outcome.batches > 0 and outcome.failed_batches >= outcome.batches
                 await review_repo.update_review(
                     UUID(payload["review_id"]),
-                    status="completed",
+                    status="failed" if all_failed else "completed",
                     summary=outcome.summary,
                     findings=outcome.findings,
                     report_md=outcome.report_md,
+                    error="all review batches failed; LLM provider unavailable" if all_failed else "",
                 )
                 logger.info(
                     "job=%s code_review done findings=%d batches=%d failed=%d",

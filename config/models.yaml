@@ -8,7 +8,7 @@ chat:
   fallback:
     provider: openai_compatible
     base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    model: "qwen-turbo"
+    model: "qwen-turbo-latest"
     timeout: 60
     max_retries: 1
 

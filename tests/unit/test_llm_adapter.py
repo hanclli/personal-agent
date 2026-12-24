@@ -79,3 +79,24 @@ async def test_resilient_provider_falls_back_when_primary_fails():
     )
     assert resp.content == "from fallback"
     assert resp.model == "ollama-llama3"
+
+
+@pytest.mark.asyncio
+async def test_provider_error_includes_upstream_code_and_message():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={"error": {"code": "Arrearage", "message": "Access denied, overdue payment"}},
+        )
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = OpenAICompatibleChatProvider(
+            ChatEndpointConfig(base_url="https://api.example.com/v1", model="qwen-plus"),
+            api_key="sk-test",
+            client=client,
+        )
+        with pytest.raises(LLMProviderError) as ei:
+            await provider.chat([ChatMessage(role="user", content="hi")])
+    assert "Arrearage" in str(ei.value)
+    assert "overdue" in str(ei.value)

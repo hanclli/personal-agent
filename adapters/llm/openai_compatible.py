@@ -14,6 +14,14 @@ from infrastructure.config.models_config import ChatEndpointConfig
 logger = logging.getLogger(__name__)
 
 
+def _error_detail(resp) -> str:
+    try:
+        err = (resp.json() or {}).get("error") or {}
+        return "code=%s message=%s" % (err.get("code"), str(err.get("message") or "")[:200])
+    except Exception:
+        return "body=" + resp.text[:200]
+
+
 class LLMProviderError(RuntimeError):
     """模型调用失败异常（包含可重试标记，供降级层决策）。"""
 
@@ -76,11 +84,11 @@ class OpenAICompatibleChatProvider:
 
         if resp.status_code == 429 or resp.status_code >= 500:
             raise LLMProviderError(
-                f"LLM transient HTTP {resp.status_code}", retryable=True
+                "LLM transient HTTP %s: " % resp.status_code + _error_detail(resp), retryable=True
             )
         if resp.status_code >= 400:
             raise LLMProviderError(
-                f"LLM client HTTP {resp.status_code}", retryable=False
+                "LLM client HTTP %s: " % resp.status_code + _error_detail(resp), retryable=False
             )
 
         data = resp.json()
@@ -149,12 +157,18 @@ class ResilientChatProvider:
         if self._fallback is not None:
             logger.warning("primary LLM failed, falling back to secondary provider")
             # 降级时不透传主模型的 model 名称，使用备用端点自身配置的默认模型
-            return await self._fallback.chat(
-                messages,
-                model=None,
-                temperature=temperature,
-                timeout=timeout,
-            )
+            try:
+                return await self._fallback.chat(
+                    messages,
+                    model=None,
+                    temperature=temperature,
+                    timeout=timeout,
+                )
+            except LLMProviderError as fb_exc:
+                raise LLMProviderError(
+                    "primary failed: %s; fallback failed: %s" % (last_exc, fb_exc),
+                    retryable=fb_exc.retryable,
+                ) from fb_exc
 
         assert last_exc is not None
         raise last_exc

@@ -10,6 +10,7 @@ from adapters.storage.selfreview_repo import SQLAlchemySelfReviewRepo
 from apps.api.deps import require_bearer_token
 from apps.api.routes.chat import get_chat_provider
 from core.ports.llm import ChatModelProvider
+from adapters.llm.openai_compatible import LLMProviderError
 from core.selfreview.reviewer import CodeReviewService
 from infrastructure.database.session import get_db
 
@@ -64,11 +65,15 @@ async def consult_review(
         review = await repo.get_latest()
     findings = (review or {}).get("findings") or []
     import os
+    from pathlib import Path
 
     service = CodeReviewService(
-        llm=llm, workspace_root=os.getenv("SELFEDIT_WORKSPACE", "/workspace")
+        llm=llm, workspace_root=os.getenv("SELFEDIT_WORKSPACE") or ("/workspace" if Path("/workspace").exists() else "/app")
     )
-    answer = await service.consult(body.question, findings)
+    try:
+        answer = await service.consult(body.question, findings)
+    except LLMProviderError as exc:
+        raise HTTPException(status_code=502, detail="LLM unavailable: %s" % exc) from exc
     return {
         "answer": answer,
         "review_id": (review or {}).get("review_id"),
