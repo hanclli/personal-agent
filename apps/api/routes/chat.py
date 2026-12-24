@@ -1,19 +1,21 @@
 """对话与会话管理 API 路由（全部受 Bearer Token 保护）。"""
+import json
 from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from adapters.llm.factory import build_chat_provider, build_embedding_provider
-from adapters.llm.openai_compatible import LLMProviderError
+from adapters.llm.openai_compatible import LLMProviderError, OpenAICompatibleChatProvider, _is_arrearage_error, get_llm_runtime_status, set_llm_runtime_status
 from adapters.storage.conversation_repo import SQLAlchemyConversationRepo
 from adapters.storage.memory_repo import PostgresAsyncJobQueue, SQLAlchemyMemoryRepo
 from apps.api.deps import require_bearer_token
-from core.agent.chat_service import ChatService, ConversationNotFoundError
-from core.ports.llm import ChatModelProvider, EmbeddingProvider
-from infrastructure.config.models_config import load_models_config
+from core.agent.chat_service import ChatAttachment, ChatService, ConversationNotFoundError
+from core.ports.llm import ChatMessage, ChatModelProvider, EmbeddingProvider
+from infrastructure.config.models_config import load_models_config, save_models_config
 from infrastructure.config.settings import get_settings
 from infrastructure.database.session import get_db
 
@@ -58,9 +60,19 @@ class MessageResponse(BaseModel):
     created_at: datetime | None = None
 
 
+class AttachmentInput(BaseModel):
+    """随消息上传的文本附件：前端已读取并截断文本，这里再做一次长度兜底。"""
+
+    name: str = Field(..., min_length=1, max_length=255)
+    text: str = Field(default="", max_length=20000)
+    image_data_url: str = Field(default="", max_length=8_000_000)
+
+
 class ChatRequest(BaseModel):
     conversation_id: UUID | None = None
-    content: str = Field(..., min_length=1)
+    # content 与 attachments 至少有一项：纯附件时 content 可为空（路由内再校验）
+    content: str = Field(default="")
+    attachments: list[AttachmentInput] = Field(default_factory=list, max_length=5)
     model: str | None = None
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
@@ -90,11 +102,13 @@ async def get_models_info() -> dict:
                     "provider": cfg.chat.fallback.provider,
                     "base_url": cfg.chat.fallback.base_url,
                     "model": cfg.chat.fallback.model,
+                    "enabled": cfg.chat.fallback.enabled,
                 }
                 if cfg.chat.fallback
                 else None
             ),
         },
+        "runtime_status": get_llm_runtime_status(),
         "embedding": (
             {
                 "provider": cfg.embedding.active.provider,
@@ -105,6 +119,62 @@ async def get_models_info() -> dict:
             else None
         ),
     }
+
+
+
+
+class UpdateModelsConfigRequest(BaseModel):
+    primary_model: str | None = Field(default=None, min_length=1, max_length=128)
+    fallback_enabled: bool | None = None
+
+
+@router.post("/models/config")
+async def update_models_config(body: UpdateModelsConfigRequest) -> dict:
+    """动态更新云端主模型名或开关本地 Ollama 降级，并持久化到 config/models.yaml。"""
+    cfg = load_models_config()
+    if body.primary_model is not None:
+        cfg.chat.primary.model = body.primary_model.strip()
+    if body.fallback_enabled is not None and cfg.chat.fallback is not None:
+        cfg.chat.fallback.enabled = body.fallback_enabled
+    if body.primary_model is not None:
+        # 主模型一换必须重新检测：立刻清掉旧的已验证状态，避免页面冒充已连接、等真正调用失败才翻本地
+        set_llm_runtime_status(
+            verified=False, active_model="", using_fallback=False, arrearage=False, primary_ok=True, last_error=""
+        )
+    save_models_config(cfg)
+    return await get_models_info()
+
+
+@router.post("/models/probe")
+async def probe_primary_model() -> dict:
+    """直连测试云端主模型是否恢复可用（不走本地降级），续费后可一键刷新状态。"""
+    cfg = load_models_config()
+    primary = OpenAICompatibleChatProvider(
+        cfg.chat.primary, api_key=get_settings().llm_api_key
+    )
+    try:
+        resp = await primary.chat(
+            [ChatMessage(role="user", content="ping")],
+            temperature=0.0,
+            timeout=15.0,
+        )
+        status = set_llm_runtime_status(
+            primary_ok=True,
+            verified=True,
+            using_fallback=False,
+            arrearage=False,
+            active_model=resp.model,
+            last_error="",
+        )
+        return {"ok": True, "model": resp.model, "runtime_status": status}
+    except Exception as exc:
+        status = set_llm_runtime_status(
+            primary_ok=False,
+            verified=True,
+            arrearage=_is_arrearage_error(exc),
+            last_error=str(exc)[:300],
+        )
+        return {"ok": False, "error": str(exc)[:300], "runtime_status": status}
 
 
 @router.post("/conversations", response_model=ConversationResponse, status_code=201)
@@ -174,6 +244,63 @@ async def list_messages(
     ]
 
 
+@router.delete("/conversations/{conversation_id}")
+async def delete_conversation(
+    conversation_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """删除会话及其全部消息；会话不存在返回 404。"""
+    repo = SQLAlchemyConversationRepo(db)
+    deleted = await repo.delete_conversation(conversation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"deleted": True, "conversation_id": str(conversation_id)}
+
+
+@router.post("/chat/stream")
+async def chat_stream_endpoint(
+    body: ChatRequest,
+    db: AsyncSession = Depends(get_db),
+    llm: ChatModelProvider = Depends(get_chat_provider),
+    embedding: EmbeddingProvider | None = Depends(get_embedding_provider),
+):
+    """SSE 流式对话：meta/delta/done 事件逐个下发，出错时以下发 error 事件收尾不断流。"""
+    if not body.content.strip() and not body.attachments:
+        raise HTTPException(status_code=422, detail="content or attachments required")
+    service = ChatService(
+        repo=SQLAlchemyConversationRepo(db),
+        llm=llm,
+        memory_repo=SQLAlchemyMemoryRepo(db),
+        embedding_provider=embedding,
+        job_queue=PostgresAsyncJobQueue(db),
+    )
+
+    async def gen():
+        try:
+            async for event in service.send_message_stream(
+                body.content,
+                conversation_id=body.conversation_id,
+                model=body.model,
+                temperature=body.temperature,
+                attachments=[
+                    ChatAttachment(name=a.name, text=a.text, image_data_url=a.image_data_url) for a in body.attachments
+                ],
+            ):
+                yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+        except ConversationNotFoundError as exc:
+            yield "data: " + json.dumps({"type": "error", "status": 404, "message": str(exc)}, ensure_ascii=False) + "\n\n"
+        except LLMProviderError as exc:
+            yield "data: " + json.dumps({"type": "error", "status": 502, "message": str(exc)}, ensure_ascii=False) + "\n\n"
+        except Exception as exc:
+            yield "data: " + json.dumps({"type": "error", "status": 500, "message": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False) + "\n\n"
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.post("/chat", response_model=ChatResponseBody)
 async def chat(
     body: ChatRequest,
@@ -191,12 +318,17 @@ async def chat(
         embedding_provider=embedding,
         job_queue=job_queue,
     )
+    if not body.content.strip() and not body.attachments:
+        raise HTTPException(status_code=422, detail="content or attachments required")
     try:
         result = await service.send_message(
             body.content,
             conversation_id=body.conversation_id,
             model=body.model,
             temperature=body.temperature,
+            attachments=[
+                ChatAttachment(name=a.name, text=a.text, image_data_url=a.image_data_url) for a in body.attachments
+            ],
         )
     except ConversationNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

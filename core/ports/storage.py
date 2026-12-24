@@ -45,6 +45,10 @@ class ConversationRepo(Protocol):
         self, user_id: UUID, limit: int = 20, offset: int = 0
     ) -> list[ConversationRecord]: ...
 
+    async def delete_conversation(
+        self, conversation_id: UUID
+    ) -> bool: ...
+
     async def add_message(
         self,
         conversation_id: UUID,

@@ -77,3 +77,38 @@ def test_consult_context_includes_mentioned_file(tmp_path):
     )
     assert "最新审查发现" in ctx
     assert "class Editor" in ctx
+
+
+@pytest.mark.asyncio
+async def test_review_progress_callback_exception_does_not_abort(tmp_path):
+    _write(tmp_path / "core" / "a.py", "x = 1")
+    calls = []
+
+    async def bad_callback(done, total, files, found):
+        calls.append(done)
+        raise RuntimeError("progress store down")
+
+    service = CodeReviewService(llm=_StubReviewLLM(), workspace_root=tmp_path)
+    outcome = await service.review_codebase(on_progress=bad_callback)
+    assert outcome.summary["total"] == 2
+    assert calls
+
+
+@pytest.mark.asyncio
+async def test_review_progress_callback_receives_completed_batches(tmp_path):
+    _write(tmp_path / "core" / "a.py", "x = 1")
+    seen = []
+
+    async def ok_callback(done, total, files, found):
+        seen.append((done, total))
+
+    service = CodeReviewService(llm=_StubReviewLLM(), workspace_root=tmp_path)
+    outcome = await service.review_codebase(on_progress=ok_callback)
+    assert outcome.summary["batches"] == 1
+    assert seen == [(0, 1), (1, 1)]
+
+
+def test_parse_findings_payload_tolerates_prose_and_trailing_commas():
+    raw = '好的，这是审查结果：{"findings": [{"severity": "high", "title": "越权风险", "file": "core/a.py",}],} 希望对你有帮助'
+    parsed = parse_findings_payload(raw)
+    assert parsed[0]["title"] == "越权风险"

@@ -99,11 +99,35 @@ def normalize_finding(raw: dict, default_file: str = "") -> dict | None:
 
 def parse_findings_payload(raw: str) -> list[dict]:
     cleaned = (raw or "").strip()
+    # 本地小模型经常在 JSON 前后加解释文字或写出尾随逗号，依次尝试：代码块内、整段、
+    # 第一个 { 到最后一个 } 的子串，并自动去掉尾随逗号；都失败才抛出原始解析错误计失败批次
+    candidates: list[str] = []
     m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
     if m:
-        cleaned = m.group(1)
-    data = json.loads(cleaned)
-    items = data.get("findings") if isinstance(data, dict) else []
+        candidates.append(m.group(1))
+    candidates.append(cleaned)
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if 0 <= start < end:
+        candidates.append(cleaned[start : end + 1])
+    data = None
+    last_exc: Exception | None = None
+    for cand in candidates:
+        for attempt in (cand, re.sub(r",\s*([}\]])", r"\1", cand)):
+            try:
+                data = json.loads(attempt)
+                break
+            except json.JSONDecodeError as exc:
+                last_exc = exc
+        if data is not None:
+            break
+    if data is None:
+        raise last_exc or ValueError("no JSON findings payload")
+    if isinstance(data, list):
+        items = data
+    elif isinstance(data, dict):
+        items = data.get("findings") or data.get("issues") or []
+    else:
+        items = []
     out = []
     for item in items or []:
         normalized = normalize_finding(item)
@@ -146,12 +170,27 @@ class CodeReviewService:
             content = content[:MAX_FILE_CHARS] + "\n...（过长已截断）"
         return f"\n\n===== FILE: {rel} =====\n{content}"
 
-    async def review_codebase(self) -> ReviewOutcome:
+    async def _notify_progress(self, on_progress, done, total, files, found) -> None:
+        # 进度回写失败只记录日志，绝不能让审查主流程跟着一起崩掉
+        if on_progress is None:
+            return
+        try:
+            await on_progress(done, total, files, found)
+        except Exception as exc:
+            logger.warning("review progress callback failed type=%s", type(exc).__name__)
+
+    async def review_codebase(self, on_progress=None) -> ReviewOutcome:
         files = collect_review_files(self._root)
         batches = chunk_files(self._root, files)
         findings: list[dict] = []
         failed = 0
-        for batch in batches:
+        total_batches = len(batches)
+        for idx, batch in enumerate(batches):
+            rel_names = [
+                p.relative_to(self._root).as_posix() if p.is_relative_to(self._root) else str(p)
+                for p in batch
+            ]
+            await self._notify_progress(on_progress, idx, total_batches, rel_names, len(findings))
             context = "".join(self._read_for_prompt(p) for p in batch)
             try:
                 resp = await self._llm.chat(
@@ -165,6 +204,7 @@ class CodeReviewService:
             except Exception as exc:
                 failed += 1
                 logger.warning("review batch failed type=%s", type(exc).__name__)
+            await self._notify_progress(on_progress, idx + 1, total_batches, rel_names, len(findings))
 
         findings.sort(key=lambda f: SEVERITY_ORDER.get(f["severity"], 99))
         summary: dict = {

@@ -4,10 +4,11 @@ import pytest
 
 from adapters.llm.openai_compatible import (
     LLMProviderError,
+    get_llm_runtime_status,
     OpenAICompatibleChatProvider,
     ResilientChatProvider,
 )
-from core.ports.llm import ChatMessage, ChatResponse
+from core.ports.llm import ChatMessage, ChatResponse, StreamChunk
 from infrastructure.config.models_config import ChatEndpointConfig
 
 
@@ -100,3 +101,61 @@ async def test_provider_error_includes_upstream_code_and_message():
             await provider.chat([ChatMessage(role="user", content="hi")])
     assert "Arrearage" in str(ei.value)
     assert "overdue" in str(ei.value)
+
+
+@pytest.mark.asyncio
+async def test_openai_compatible_chat_stream_parses_sse_deltas():
+    sse_body = (
+        'data: {"model":"qwen-plus","choices":[{"delta":{"content":"你"}}]}\n\n'
+        'data: {"model":"qwen-plus","choices":[{"delta":{"content":"好"}}]}\n\n'
+        'data: {"model":"qwen-plus","choices":[],"usage":{"total_tokens":7}}\n\n'
+        "data: [DONE]\n\n"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert b'"stream": true' in request.content or b'"stream":true' in request.content
+        return httpx.Response(
+            200,
+            content=sse_body.encode("utf-8"),
+            headers={"Content-Type": "text/event-stream"},
+        )
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = OpenAICompatibleChatProvider(
+            ChatEndpointConfig(base_url="https://api.example.com/v1", model="qwen-plus"),
+            api_key="sk-test",
+            client=client,
+        )
+        chunks = [c async for c in provider.chat_stream([ChatMessage(role="user", content="hi")])]
+
+    assert "".join(c.content_delta for c in chunks if c.content_delta) == "你好"
+    assert chunks[-1].done is True
+    assert chunks[-1].usage["total_tokens"] == 7
+    assert chunks[-1].model == "qwen-plus"
+
+
+@pytest.mark.asyncio
+async def test_resilient_stream_falls_back_before_first_token():
+    class FailingStreamPrimary:
+        async def chat_stream(self, messages, **kwargs):
+            raise LLMProviderError("HTTP 400 Arrearage", retryable=False)
+            yield StreamChunk(content_delta="unreachable")
+
+    class BackupStreamProvider:
+        async def chat_stream(self, messages, **kwargs):
+            assert kwargs.get("model") is None
+            yield StreamChunk(content_delta="本地回复", model="qwen2.5:1.5b")
+            yield StreamChunk(model="qwen2.5:1.5b", done=True)
+
+    wrapper = ResilientChatProvider(
+        FailingStreamPrimary(), fallback=BackupStreamProvider(), max_retries=0
+    )
+    chunks = [
+        c
+        async for c in wrapper.chat_stream(
+            [ChatMessage(role="user", content="hi")], model="qwen-plus"
+        )
+    ]
+    assert "".join(c.content_delta for c in chunks) == "本地回复"
+    assert get_llm_runtime_status()["verified"] is True

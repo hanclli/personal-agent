@@ -4,8 +4,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from core.agent.chat_service import ChatService, ConversationNotFoundError
-from core.ports.llm import ChatMessage, ChatResponse
+from core.agent.chat_service import ChatAttachment, ChatService, ConversationNotFoundError
+from core.ports.llm import ChatMessage, ChatResponse, StreamChunk
 from core.ports.storage import ConversationRecord, MessageRecord
 
 
@@ -38,6 +38,13 @@ class InMemoryConversationRepo:
     async def list_conversations(self, user_id, limit=20, offset=0):
         return list(self.conversations.values())[offset : offset + limit]
 
+    async def delete_conversation(self, conversation_id):
+        if conversation_id not in self.conversations:
+            return False
+        del self.conversations[conversation_id]
+        self.messages.pop(conversation_id, None)
+        return True
+
     async def add_message(self, conversation_id, user_id, role, content, metadata=None):
         rec = MessageRecord(
             message_id=uuid4(),
@@ -66,6 +73,14 @@ class EchoLLM:
             model=model or "mock-gpt",
             usage={"total_tokens": 10},
         )
+
+    async def chat_stream(self, messages, *, model=None, temperature=None, timeout=None):
+        self.received_history.append(list(messages))
+        text = messages[-1].content
+        for part in (text[:2], text[2:]):
+            if part:
+                yield StreamChunk(content_delta=part, model=model or "mock-gpt")
+        yield StreamChunk(model=model or "mock-gpt", usage={"total_tokens": 10}, done=True)
 
 
 @pytest.mark.asyncio
@@ -98,3 +113,71 @@ async def test_send_message_to_unknown_conversation_raises():
     service = ChatService(repo=InMemoryConversationRepo(), llm=EchoLLM())
     with pytest.raises(ConversationNotFoundError):
         await service.send_message("hello", conversation_id=uuid4())
+
+
+@pytest.mark.asyncio
+async def test_send_message_with_text_attachment_includes_content_and_metadata():
+    repo = InMemoryConversationRepo()
+    llm = EchoLLM()
+    service = ChatService(repo=repo, llm=llm)
+
+    result = await service.send_message(
+        "总结附件",
+        attachments=[ChatAttachment(name="notes.txt", text="文件正文XYZ")],
+    )
+
+    saved = await repo.list_messages(result.conversation_id)
+    # 附件全文拼进用户消息存入历史，后续轮次还能看到
+    assert "文件正文XYZ" in saved[0].content
+    assert saved[0].metadata["attachments"][0]["name"] == "notes.txt"
+    # 本轮发给 LLM 的最后一条用户消息也包含附件全文
+    assert "文件正文XYZ" in llm.received_history[0][-1].content
+
+
+@pytest.mark.asyncio
+async def test_send_message_attachment_only_uses_filename_as_title():
+    repo = InMemoryConversationRepo()
+    llm = EchoLLM()
+    service = ChatService(repo=repo, llm=llm)
+
+    result = await service.send_message(
+        "", attachments=[ChatAttachment(name="only.txt", text="abc")]
+    )
+
+    conv = repo.conversations[result.conversation_id]
+    assert conv.title == "only.txt"
+    assert "abc" in repo.messages[result.conversation_id][0].content
+
+
+@pytest.mark.asyncio
+async def test_delete_conversation_removes_messages():
+    repo = InMemoryConversationRepo()
+    llm = EchoLLM()
+    service = ChatService(repo=repo, llm=llm)
+    turn = await service.send_message("hi")
+
+    assert await repo.delete_conversation(turn.conversation_id) is True
+    assert await repo.get_conversation(turn.conversation_id) is None
+    # 重复删除返回 False，路由层据此返回 404
+    assert await repo.delete_conversation(turn.conversation_id) is False
+
+
+@pytest.mark.asyncio
+async def test_send_message_stream_yields_meta_delta_done_and_persists():
+    repo = InMemoryConversationRepo()
+    llm = EchoLLM()
+    service = ChatService(repo=repo, llm=llm)
+
+    events = [ev async for ev in service.send_message_stream("hello")]
+
+    assert events[0]["type"] == "meta"
+    assert events[-1]["type"] == "done"
+    assert events[-1]["reply"] == "hello"
+    assert "".join(ev["content"] for ev in events if ev["type"] == "delta") == "hello"
+    saved = await repo.list_messages(UUID(events[-1]["conversation_id"]))
+    assert saved[-1].role == "assistant"
+    assert saved[-1].content == "hello"
+    # 系统提示词必须如实说明代码审查机制与对话能力边界，防止模型编造「我没有后台」
+    system_content = llm.received_history[0][0].content
+    assert "代码自审" in system_content
+    assert "工作区" in system_content

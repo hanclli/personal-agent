@@ -1,3 +1,4 @@
+from sqlalchemy import text
 """认知演进、观点历史、用户确认与幂等记忆整理 API（Phase 4）。"""
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -159,3 +160,33 @@ async def trigger_consolidation(
         "memories_scanned": res.memories_scanned,
         "summary": res.summary,
     }
+
+
+@router.delete("/evolutions/{evolution_id}")
+async def delete_evolution(
+    evolution_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    res = await db.execute(
+        text("DELETE FROM cognitive_evolutions WHERE evolution_id = :id"),
+        {"id": evolution_id},
+    )
+    await db.commit()
+    if (res.rowcount or 0) == 0:
+        raise HTTPException(status_code=404, detail="Evolution not found")
+    return {"deleted": True, "evolution_id": str(evolution_id)}
+
+
+@router.delete("/beliefs/{belief_id}")
+async def delete_belief(
+    belief_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    res = await db.execute(
+        text("DELETE FROM beliefs WHERE belief_id = :id"),
+        {"id": belief_id},
+    )
+    await db.commit()
+    if (res.rowcount or 0) == 0:
+        raise HTTPException(status_code=404, detail="Belief not found")
+    return {"deleted": True, "belief_id": str(belief_id)}

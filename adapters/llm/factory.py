@@ -15,7 +15,7 @@ def build_chat_provider(
         models_config.chat.primary, api_key=api_key
     )
     fallback = None
-    if models_config.chat.fallback is not None:
+    if models_config.chat.fallback is not None and models_config.chat.fallback.enabled:
         fallback = OpenAICompatibleChatProvider(
             models_config.chat.fallback, api_key=api_key
         )

@@ -6,60 +6,361 @@
 <title>Personal Agent — 长期记忆与认知演进工作台</title>
 <style>
   :root {
-    --bg: #0f172a; --panel: #1e293b; --panel-2: #0b1220; --border: #334155;
-    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --accent-2: #0284c7;
-    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --purple: #a855f7;
+    --bg: #f3f4f7;
+    --panel: #ffffff;
+    --panel-2: #ffffff;
+    --border: #e5e7eb;
+    --border-strong: #d0d5dd;
+    --text: #1d2129;
+    --muted: #646a73;
+    --accent: #0052d9;
+    --accent-2: #0052d9;
+    --accent-hover: #003cab;
+    --accent-soft: #ecf2fe;
+    --green: #2ba471;
+    --amber: #e37318;
+    --red: #d54941;
+    --purple: #6b46c1;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: var(--panel-2); border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
-  .brand { font-weight: 700; font-size: 16px; color: var(--accent); letter-spacing: 0.3px; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 52px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    gap: 12px;
+    flex-wrap: wrap;
+    z-index: 10;
+  }
+  .brand { font-weight: 600; font-size: 15px; color: #1d2129; letter-spacing: 0.2px; }
   .auth-bar { display: flex; gap: 8px; align-items: center; }
-  input, textarea, select { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
-  button { background: var(--accent-2); color: #fff; border: none; border-radius: 6px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
-  button:hover { opacity: 0.9; }
-  button.secondary { background: var(--panel); border: 1px solid var(--border); color: var(--text); }
-  button.danger { background: #7f1d1d; }
-  button.success { background: #166534; }
-  nav { display: flex; gap: 6px; padding: 8px 18px; background: var(--panel); border-bottom: 1px solid var(--border); }
-  nav button.tab { background: transparent; color: var(--muted); border: 1px solid transparent; }
-  nav button.tab.active { background: var(--panel-2); color: var(--accent); border-color: var(--border); }
-  main { flex: 1; overflow: hidden; display: flex; }
+  input, textarea, select {
+    background: #ffffff;
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 3px;
+    padding: 6px 10px;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 82, 217, 0.12);
+  }
+  button {
+    background: var(--accent);
+    color: #ffffff;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.secondary {
+    background: #ffffff;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+  }
+  button.secondary:hover { background: #f3f4f7; border-color: #b5bcc7; }
+  button.danger {
+    background: #ffffff;
+    border: 1px solid #f5b5b2;
+    color: #c9353f;
+  }
+  button.danger:hover { background: #fdecee; border-color: #d54941; }
+  button.success {
+    background: #2ba471;
+    border: 1px solid #2ba471;
+    color: #ffffff;
+  }
+  button.success:hover { background: #21855b; border-color: #21855b; }
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 0 20px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+  }
+  nav button.tab {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 10px 14px;
+    font-weight: 500;
+  }
+  nav button.tab:hover { color: var(--accent); background: transparent; }
+  nav button.tab.active {
+    background: transparent;
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+  }
+  main { flex: 1; overflow: hidden; display: flex; background: var(--bg); }
   .page { display: none; width: 100%; height: 100%; overflow: hidden; }
   .page.active { display: flex; }
   /* Chat */
-  .sidebar { width: 250px; background: var(--panel-2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow-y: auto; }
-  .conv-item { padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--muted); border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .conv-item:hover, .conv-item.active { background: var(--panel); color: var(--text); border-color: var(--border); }
-  .chat-main { flex: 1; display: flex; flex-direction: column; height: 100%; }
-  .messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-  .msg { max-width: 78%; padding: 10px 14px; border-radius: 10px; line-height: 1.55; font-size: 14px; white-space: pre-wrap; }
-  .msg.user { align-self: flex-end; background: var(--accent-2); color: #fff; }
-  .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+  .sidebar {
+    width: 248px;
+    background: #ffffff;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+  .conv-item {
+    padding: 8px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text);
+    border: 1px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .conv-item:hover { background: #f3f4f7; }
+  .conv-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .conv-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .conv-del {
+    padding: 2px 7px;
+    font-size: 12px;
+    background: #ffffff;
+    border: 1px solid #f5b5b2;
+    color: #c9353f;
+    flex-shrink: 0;
+  }
+  .conv-del:hover { background: #fdecee; border-color: #d54941; color: #c9353f; }
+  .chat-main { flex: 1; display: flex; flex-direction: column; height: 100%; background: var(--bg); }
+  .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .msg {
+    max-width: 78%;
+    padding: 10px 14px;
+    border-radius: 6px;
+    line-height: 1.6;
+    font-size: 13.5px;
+    white-space: pre-wrap;
+  }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #ffffff; }
+  .msg.assistant {
+    align-self: flex-start;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  }
   .msg-meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
-  .composer { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--panel-2); }
-  .composer textarea { flex: 1; resize: none; height: 46px; }
+  .attach-bar { display: none; gap: 6px; flex-wrap: wrap; padding: 8px 18px 0; background: #ffffff; border-top: 1px solid var(--border); }
+  .attach-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--accent-soft);
+    border: 1px solid #c5dafc;
+    border-radius: 3px;
+    padding: 3px 8px;
+    font-size: 12px;
+    color: var(--accent);
+  }
+  .attach-remove { background: transparent; border: none; color: #c9353f; padding: 0 2px; font-size: 14px; line-height: 1; }
+  .attach-remove:hover { background: transparent; }
+  .composer {
+    display: flex;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: #ffffff;
+    align-items: flex-end;
+  }
+  .composer textarea { flex: 1; resize: none; height: 44px; }
   /* Content pages */
-  .scroll-page { flex-direction: column; padding: 18px; overflow-y: auto; gap: 14px; }
+  .scroll-page { flex-direction: column; padding: 20px 24px; overflow-y: auto; gap: 14px; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
-  .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 6px; }
-  .b-fact { background: #14532d; color: #86efac; }
-  .b-subj { background: #1e3a8a; color: #93c5fd; }
-  .b-inf  { background: #78350f; color: #fcd34d; }
-  .b-type { background: #3b0764; color: #d8b4fe; }
-  .b-stat { background: #334155; color: #cbd5e1; }
+  .card {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    margin-right: 6px;
+  }
+  .b-fact { background: #e8f7f0; color: #1c7c54; border: 1px solid #b8e6d0; }
+  .b-subj { background: #ecf2fe; color: #0052d9; border: 1px solid #c5dafc; }
+  .b-inf  { background: #fef3e6; color: #b85c00; border: 1px solid #fad6ae; }
+  .b-type { background: #f3f0ff; color: #5b3cc4; border: 1px solid #d9cffc; }
+  .b-stat { background: #f3f4f7; color: #646a73; border: 1px solid #e5e7eb; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .status-dot { font-size: 12px; color: var(--muted); }
+  h3 { font-size: 14px; font-weight: 600; color: #1d2129; }
+
+  /* Cursor-style floating rounded composer */
+  .composer-wrap { padding: 10px 20px 16px; background: var(--bg); }
+  .composer-box {
+    background: #ffffff;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 10px 12px 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .composer-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0, 82, 217, 0.10);
+  }
+  .composer-box textarea {
+    width: 100%;
+    border: none;
+    box-shadow: none !important;
+    padding: 2px 4px;
+    resize: none;
+    min-height: 44px;
+    max-height: 160px;
+    font-size: 14px;
+    line-height: 1.5;
+    background: transparent;
+  }
+  .composer-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .composer-left, .composer-right { display: flex; align-items: center; gap: 6px; }
+  .mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #f3f4f7;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .model-select {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    padding: 3px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    max-width: 220px;
+  }
+  .model-select:hover { background: #f3f4f7; color: var(--text); }
+  .icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .icon-btn:hover { background: #f3f4f7; color: var(--text); border: none; }
+  .send-circle {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 999px;
+    background: #1d2129;
+    border-color: #1d2129;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .send-circle:hover { background: var(--accent); border-color: var(--accent); }
+  /* Settings modal */
+  .modal-mask {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal-card {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 680px;
+    max-width: 100%;
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 18px 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #reviewProgressBar.indeterminate {
+    width: 35% !important;
+    animation: review-progress-slide 1.4s ease-in-out infinite;
+  }
+  @keyframes review-progress-slide {
+    0% { margin-left: 0; }
+    50% { margin-left: 65%; }
+    100% { margin-left: 0; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div style="display:flex;align-items:center;gap:10px"><img id="agentAvatar" src="/custom/avatar.svg" alt="Agent Avatar" style="width:36px;height:36px;border-radius:999px;border:1px solid #334155;background:#1e293b" onerror="this.remove()" /><div class="brand">Personal Agent Runtime</div></div>
+  <div style="display:flex;align-items:center;gap:10px"><img id="agentAvatar" src="/custom/avatar.svg" alt="Agent Avatar" style="width:32px;height:32px;border-radius:999px;border:1px solid #e5e7eb;background:#f3f4f7" onerror="this.remove()" /><div class="brand">Personal Agent Runtime</div></div>
   <div class="auth-bar">
+    <span id="arrearageBadge" style="display:none;background:#fdecee;color:#c9353f;border:1px solid #f5b5b2;padding:3px 10px;border-radius:3px;font-size:12px;font-weight:500;">⚠ 云端欠费 · 已切换本地 Ollama</span>
+    <button id="probeCloudBtn" class="secondary" style="display:none;padding:3px 8px;font-size:12px;" onclick="probeCloudModel()" title="续费后点击测试云端模型是否恢复">检测云端</button>
     <span id="statusText" class="status-dot">未连接</span>
-    <input id="tokenInput" type="password" placeholder="输入 AGENT_API_TOKEN" style="width:240px" />
-    <button onclick="saveToken()">连接</button>
+    <button class="secondary" onclick="openSettings()" title="系统设置（Token、模型切换、本地 Ollama、数据导出）">⚙ 设置</button>
   </div>
 </header>
 
@@ -67,7 +368,7 @@
   <button class="tab active" onclick="switchTab('chat', this)">对话</button>
   <button class="tab" onclick="switchTab('memories', this)">长期记忆</button>
   <button class="tab" onclick="switchTab('evolution', this)">认知演进</button>
-  <button class="tab" onclick="switchTab('profile', this)">画像与系统</button>
+  <button class="tab" onclick="switchTab('profile', this)">用户画像</button>
   <button class="tab" onclick="switchTab('selfedit', this)">自我改造</button>
   <button class="tab" onclick="switchTab('selfreview', this)">代码自审</button>
 </nav>
@@ -83,9 +384,24 @@
       <div id="msgList" class="messages">
         <div class="msg assistant">欢迎使用 Personal Agent。请在顶部输入 API Token 并点击「连接」开始对话。</div>
       </div>
-      <div class="composer">
-        <textarea id="chatInput" placeholder="输入消息...（Ctrl+Enter 发送）"></textarea>
-        <button id="sendBtn" onclick="sendChat()">发送</button>
+      <div class="composer-wrap">
+        <div id="attachBar" class="attach-bar" style="border-top:none;background:transparent;padding:0 4px 6px;"></div>
+        <div class="composer-box">
+          <textarea id="chatInput" placeholder="输入消息...（Enter 发送，Shift+Enter 换行，支持拖拽或粘贴文件）"></textarea>
+          <div class="composer-toolbar">
+            <div class="composer-left">
+              <span class="mode-pill">∞ Agent</span>
+              <select id="chatModelSelect" class="model-select" title="选择模型（远程选项会同步为设置中的主模型；本地选项仅影响本条消息）" onchange="onChatModelChange(this)">
+                <option value="">☁ 远程 · 加载中…</option>
+              </select>
+            </div>
+            <div class="composer-right">
+              <button class="icon-btn" id="attachBtn" title="上传文本文件（代码/日志/md/json/csv）" onclick="document.getElementById('fileInput').click()">📎</button>
+              <button class="send-circle" id="sendBtn" title="发送（Enter）" onclick="sendChat()">↑</button>
+            </div>
+          </div>
+        </div>
+        <input id="fileInput" type="file" multiple hidden onchange="handleFiles(this.files); this.value = '';" />
       </div>
     </div>
   </section>
@@ -113,14 +429,11 @@
     <div id="beliefList" style="display:flex;flex-direction:column;gap:10px;"></div>
   </section>
 
-  <!-- Profile & System Page -->
+  <!-- Profile Page -->
   <section id="page-profile" class="page scroll-page">
     <div class="toolbar">
-      <button onclick="loadProfileAndModels()">刷新</button>
-      <button class="secondary" onclick="exportData()">导出个人数据 JSON</button>
+      <button onclick="loadProfileAndModels()">刷新画像</button>
     </div>
-    <h3 style="margin:6px 0">当前模型配置</h3>
-    <pre id="modelsBox" class="card" style="overflow-x:auto;font-size:12px;"></pre>
     <h3 style="margin:6px 0">长期用户画像（可追溯记忆来源）</h3>
     <div id="profileList" style="display:flex;flex-direction:column;gap:10px;"></div>
   </section>
@@ -140,9 +453,17 @@
   <!-- Self-Review Page -->
   <section id="page-selfreview" class="page scroll-page">
     <div class="toolbar">
-      <button onclick="startReview()">立即审查我的代码</button>
-      <button class="secondary" onclick="loadReviews()">刷新报告</button>
+      <button id="startReviewBtn" onclick="startReview()">立即审查我的代码</button>
       <span id="reviewStatus" class="status-dot">Worker 每 24 小时自动审查一次，也可随时手动触发。</span>
+    </div>
+    <div id="reviewProgressWrap" style="display:none;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+        <span id="reviewProgressText">正在准备审查...</span>
+        <span id="reviewProgressPct" style="color:var(--accent);font-weight:600;">0%</span>
+      </div>
+      <div style="width:100%;height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;">
+        <div id="reviewProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#0052d9,#366ef4);transition:width 0.4s ease;"></div>
+      </div>
     </div>
     <div id="reviewFindings" style="display:flex;flex-direction:column;gap:10px;"></div>
     <h3 style="margin:12px 0 6px 0">咨询代码合理性</h3>
@@ -154,9 +475,55 @@
   </section>
 </main>
 
+<div id="settingsModal" class="modal-mask" onclick="if(event.target===this) closeSettings()">
+  <div class="modal-card">
+    <div class="row">
+      <h3 style="margin:0;font-size:15px;">⚙ 系统设置</h3>
+      <button class="secondary" onclick="closeSettings()">关闭</button>
+    </div>
+    <div class="card" style="gap:8px;">
+      <strong>连接鉴权（AGENT_API_TOKEN）</strong>
+      <div class="toolbar">
+        <input id="tokenInput" type="password" placeholder="输入 AGENT_API_TOKEN" style="flex:1" />
+        <button onclick="saveToken()">保存并连接</button>
+      </div>
+    </div>
+    <div class="card" style="gap:10px;">
+      <strong>模型配置与切换</strong>
+      <div class="toolbar">
+        <label style="font-size:13px;color:var(--muted);">云端主模型：</label>
+        <input id="primaryModelInput" list="modelSuggestions" placeholder="例如 qwen-plus / qwen-max / deepseek-v3" style="flex:1" />
+        <datalist id="modelSuggestions"><option value="qwen-plus"></option><option value="qwen-max"></option><option value="qwen-turbo"></option><option value="deepseek-v3"></option><option value="qwen2.5:1.5b"></option></datalist>
+        <button onclick="saveModelConfig()">保存并切换</button>
+        <button class="secondary" onclick="probeCloudModel()">检测云端</button>
+      </div>
+      <div class="toolbar">
+        <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="fallbackEnabledChk" type="checkbox" onchange="saveModelConfig()" />
+          允许欠费/故障时自动降级到本地 Ollama（取消勾选即关闭本地 Ollama 降级）
+        </label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:4px;border-top:1px solid var(--border);font-size:12.5px;">
+        <div><span style="color:var(--muted);">图像视觉模型：</span><strong id="visionModelText">🖥 本地 Ollama · qwen2.5vl:3b</strong></div>
+        <div><span style="color:var(--muted);">向量检索模型：</span><strong id="embeddingModelText">加载中...</strong></div>
+      </div>
+      <div id="modelConfigMsg" class="status-dot"></div>
+    </div>
+    <div class="card" style="gap:8px;">
+      <div class="row">
+        <strong>数据与配置</strong>
+        <button class="secondary" onclick="exportData()">导出个人数据 JSON</button>
+      </div>
+      <pre id="modelsBox" style="margin:0;overflow-x:auto;font-size:12px;background:#f3f4f7;padding:10px;border-radius:4px;"></pre>
+    </div>
+  </div>
+</div>
+
 <script>
 let TOKEN = localStorage.getItem("pa_token") || "";
 let currentConvId = null;
+let pendingAttachments = [];
+let autoProbeDone = false;
 document.getElementById("tokenInput").value = TOKEN;
 
 function headers() {
@@ -166,6 +533,13 @@ async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
   if (!res.ok) throw new Error("HTTP " + res.status + ": " + (await res.text()));
   return res.json();
+}
+function openSettings() {
+  document.getElementById("settingsModal").classList.add("open");
+  if (TOKEN) loadProfileAndModels().catch(() => {});
+}
+function closeSettings() {
+  document.getElementById("settingsModal").classList.remove("open");
 }
 function saveToken() {
   TOKEN = document.getElementById("tokenInput").value.trim();
@@ -180,14 +554,54 @@ function switchTab(name, btn) {
   if (name === "memories") loadMemories();
   if (name === "evolution") loadEvolution();
   if (name === "profile") loadProfileAndModels();
+  if (name === "selfreview") loadReviews();
+}
+async function refreshRuntimeStatus() {
+  const models = await api("/api/v1/models");
+  const rs = models.runtime_status || {};
+  const badge = document.getElementById("arrearageBadge");
+  const st = document.getElementById("statusText");
+  const probeBtn = document.getElementById("probeCloudBtn");
+  const localModels = ["qwen2.5:1.5b", "qwen2.5vl:3b", "bge-m3"];
+  const curModel = rs.active_model || (models.chat && models.chat.primary && models.chat.primary.model) || "";
+  const isLocal = rs.using_fallback || localModels.some(m => curModel.startsWith(m));
+  if (rs.arrearage) {
+    badge.style.display = "inline-block";
+    if (probeBtn) probeBtn.style.display = "inline-block";
+    badge.textContent = "⚠ 云端模型欠费 · 已切换本地 " + (rs.active_model || (models.chat.fallback && models.chat.fallback.model) || "Ollama");
+    st.textContent = "🖥 本地 · " + (rs.active_model || (models.chat.fallback && models.chat.fallback.model) || "Ollama");
+    st.style.color = "#c9353f";
+  } else if (rs.using_fallback) {
+    badge.style.display = "inline-block";
+    if (probeBtn) probeBtn.style.display = "inline-block";
+    badge.textContent = "⚠ 云端不可用 · 已切换本地 " + (rs.active_model || "Ollama");
+    st.textContent = "🖥 本地 · " + (rs.active_model || "Ollama");
+    st.style.color = "#b85c00";
+  } else if (!rs.verified && !rs.active_model) {
+    // 还没实际检测过时只展示「配置的主模型」，绝不冒充已连接成功的远程模型
+    badge.style.display = "none";
+    if (probeBtn) probeBtn.style.display = "inline-block";
+    st.textContent = "☁ 配置主模型 · " + curModel + "（待检测）";
+    st.style.color = "#646a73";
+  } else {
+    badge.style.display = "none";
+    if (probeBtn) probeBtn.style.display = "none";
+    st.textContent = (isLocal ? "🖥 本地 · " : "☁ 远程 · ") + curModel;
+    st.style.color = isLocal ? "#0052d9" : "#1c7c54";
+  }
+  return rs;
 }
 async function initAll() {
   if (!TOKEN) return;
   try {
-    const models = await api("/api/v1/models");
-    document.getElementById("statusText").textContent = "已连接 · " + models.chat.primary.model;
-    document.getElementById("statusText").style.color = "#86efac";
+    const rs0 = await refreshRuntimeStatus();
+    if (rs0 && !rs0.verified && !autoProbeDone) {
+      // 页面刚加载且运行状态未验证时自动静默检测一次，避免右上角先假报远程已连接
+      autoProbeDone = true;
+      probeCloudModel({ silent: true });
+    }
     await loadConversations();
+    refreshRuntimeStatus();
   } catch (e) {
     document.getElementById("statusText").textContent = "连接失败（检查 Token）";
     document.getElementById("statusText").style.color = "#fca5a5";
@@ -200,10 +614,33 @@ async function loadConversations() {
   list.forEach(c => {
     const d = document.createElement("div");
     d.className = "conv-item" + (c.conversation_id === currentConvId ? " active" : "");
-    d.textContent = c.title || c.conversation_id.slice(0, 8);
+    const title = document.createElement("span");
+    title.className = "conv-title";
+    title.textContent = c.title || c.conversation_id.slice(0, 8);
+    title.title = title.textContent;
+    const del = document.createElement("button");
+    del.className = "conv-del";
+    del.textContent = "删除";
+    del.title = "删除此会话（连同全部消息）";
+    del.onclick = (e) => { e.stopPropagation(); deleteConversation(c.conversation_id, title.textContent); };
+    d.appendChild(title);
+    d.appendChild(del);
     d.onclick = () => selectConversation(c.conversation_id);
     el.appendChild(d);
   });
+}
+async function deleteConversation(cid, title) {
+  if (!confirm("确定删除会话「" + (title || cid.slice(0, 8)) + "」吗？\n会话内全部消息将一并删除，此操作不可恢复。")) return;
+  try {
+    await api("/api/v1/conversations/" + cid, { method: "DELETE" });
+    if (currentConvId === cid) {
+      currentConvId = null;
+      document.getElementById("msgList").innerHTML = '<div class="msg assistant">该会话已删除。直接输入消息即可开启新对话。</div>';
+    }
+    await loadConversations();
+  } catch (e) {
+    appendMsg("assistant", "删除会话失败：" + e.message);
+  }
 }
 function newConversation() {
   currentConvId = null;
@@ -218,11 +655,30 @@ async function selectConversation(cid) {
   el.innerHTML = "";
   msgs.forEach(m => appendMsg(m.role, m.content, m.metadata));
 }
+function escapeHtml(s) {
+  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function renderMarkdown(src) {
+  // 先整体转义再做有限的 Markdown 变换，代码块先抽为占位符避免内部文本被误变换
+  let html = escapeHtml(src);
+  const fences = [];
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, function (m, lang, code) {
+    fences.push('<pre style="background:#f3f4f7;border:1px solid #e5e7eb;border-radius:4px;padding:8px;overflow-x:auto;font-size:12px;white-space:pre;">' + code + "</pre>");
+    return "\u0001" + (fences.length - 1) + "\u0002";
+  });
+  html = html.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/(^|\n)#{1,6}\s+(.*)/g, "$1<strong>$2</strong>");
+  html = html.replace(/(^|\n)\s*[-*]\s+(.*)/g, "$1• $2");
+  html = html.replace(/\n/g, "<br>");
+  html = html.replace(/\u0001(\d+)\u0002/g, function (m, i) { return fences[Number(i)]; });
+  return html;
+}
 function appendMsg(role, content, meta = {}) {
   const el = document.getElementById("msgList");
   const d = document.createElement("div");
   d.className = "msg " + role;
-  d.textContent = content;
+  if (role === "assistant") { d.innerHTML = renderMarkdown(content); } else { d.textContent = content; }
   if (role === "assistant" && (meta.model || (meta.retrieved_memory_ids && meta.retrieved_memory_ids.length))) {
     const m = document.createElement("div");
     m.className = "msg-meta";
@@ -232,31 +688,182 @@ function appendMsg(role, content, meta = {}) {
   }
   el.appendChild(d);
   el.scrollTop = el.scrollHeight;
+  return d;
+}
+const MAX_ATTACH_CHARS = 20000;
+const MAX_ATTACH_SIZE = 2 * 1024 * 1024;
+const TEXT_EXTS = [".txt", ".md", ".json", ".csv", ".tsv", ".log", ".py", ".js", ".ts", ".go", ".java", ".c", ".h", ".cpp", ".yaml", ".yml", ".xml", ".html", ".htm", ".ini", ".toml", ".sql", ".sh", ".rb", ".php", ".css", ".scss", ".vue"];
+function isTextFile(file) {
+  if (file.type && file.type.startsWith("text/")) return true;
+  const n = file.name.toLowerCase();
+  return TEXT_EXTS.some(ext => n.endsWith(ext));
+}
+function isImageFile(file) {
+  if (file.type && file.type.startsWith("image/")) return true;
+  const n = file.name.toLowerCase();
+  return [".png", ".jpg", ".jpeg", ".webp", ".gif"].some(ext => n.endsWith(ext));
+}
+function readAsDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error("读取图片失败"));
+    r.readAsDataURL(file);
+  });
+}
+async function handleFiles(fileList) {
+  const files = Array.from(fileList || []);
+  for (const file of files) {
+    if (isImageFile(file)) {
+      if (file.size > 5 * 1024 * 1024) {
+        appendMsg("assistant", "图片过大已跳过（超过 5MB）：" + file.name);
+        continue;
+      }
+      try {
+        const dataUrl = await readAsDataURL(file);
+        pendingAttachments.push({ name: file.name || "screenshot.png", size: file.size, text: "", image_data_url: dataUrl });
+      } catch (e) {
+        appendMsg("assistant", "读取图片失败：" + file.name);
+      }
+      continue;
+    }
+    if (file.size > MAX_ATTACH_SIZE) {
+      appendMsg("assistant", "附件过大已跳过（超过 2MB）：" + file.name);
+      continue;
+    }
+    if (!isTextFile(file)) {
+      appendMsg("assistant", "暂不支持该文件类型：" + file.name + "。支持图片（png/jpg/webp/gif）及文本/代码文件。");
+      continue;
+    }
+    try {
+      const text = await file.text();
+      pendingAttachments.push({ name: file.name, size: file.size, text: text.slice(0, MAX_ATTACH_CHARS), truncated: text.length > MAX_ATTACH_CHARS, image_data_url: "" });
+    } catch (e) {
+      appendMsg("assistant", "读取附件失败：" + file.name + "（" + e.message + "）");
+    }
+  }
+  renderAttachChips();
+}
+function renderAttachChips() {
+  const bar = document.getElementById("attachBar");
+  if (!bar) return;
+  bar.innerHTML = "";
+  bar.style.display = pendingAttachments.length ? "flex" : "none";
+  pendingAttachments.forEach((a, i) => {
+    const chip = document.createElement("span");
+    chip.className = "attach-chip";
+    if (a.image_data_url) {
+      const img = document.createElement("img");
+      img.src = a.image_data_url;
+      img.style.cssText = "width:22px;height:22px;object-fit:cover;border-radius:3px;";
+      chip.appendChild(img);
+    }
+    const lbl = document.createElement("span");
+    lbl.textContent = (a.image_data_url ? " " : "📎 ") + a.name + " (" + Math.max(1, Math.round(a.size / 1024)) + "KB" + (a.truncated ? "，已截断" : "") + ") ";
+    chip.appendChild(lbl);
+    const x = document.createElement("button");
+    x.className = "attach-remove";
+    x.textContent = "×";
+    x.title = "移除附件";
+    x.onclick = () => { pendingAttachments.splice(i, 1); renderAttachChips(); };
+    chip.appendChild(x);
+    bar.appendChild(chip);
+  });
 }
 async function sendChat() {
   const input = document.getElementById("chatInput");
   const text = input.value.trim();
-  if (!text) return;
+  const attachments = pendingAttachments.slice();
+  if (!text && !attachments.length) return;
   input.value = "";
-  appendMsg("user", text);
+  const attachNames = attachments.map(a => a.name).join("、");
+  appendMsg("user", (text || ("请分析附件：" + attachNames)) + (text && attachments.length ? "\n📎 附件：" + attachNames : ""));
   const btn = document.getElementById("sendBtn");
-  btn.disabled = true; btn.textContent = "思考中...";
+  btn.disabled = true; btn.textContent = "…";
+  const bubble = appendMsg("assistant", "思考中…");
+  let full = "";
+  let gotToken = false;
+  let doneModel = "";
   try {
-    const res = await api("/api/v1/chat", {
+    const res = await fetch("/api/v1/chat/stream", {
       method: "POST",
-      body: JSON.stringify({ conversation_id: currentConvId, content: text })
+      headers: headers(),
+      body: JSON.stringify({
+        conversation_id: currentConvId,
+        content: text,
+        model: (document.getElementById("chatModelSelect") && document.getElementById("chatModelSelect").value) || null,
+        attachments: attachments.map(a => ({ name: a.name, text: a.text || "", image_data_url: a.image_data_url || "" }))
+      })
     });
-    currentConvId = res.conversation_id;
-    appendMsg("assistant", res.reply, { model: res.model, retrieved_memory_ids: res.retrieved_memory_ids });
+    if (!res.ok) throw new Error("HTTP " + res.status + ": " + (await res.text()));
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const step = await reader.read();
+      if (step.done) break;
+      buffer += decoder.decode(step.value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const s = line.trim();
+        if (!s.startsWith("data:")) continue;
+        const data = s.slice(5).trim();
+        if (!data) continue;
+        let ev = null;
+        try { ev = JSON.parse(data); } catch (e) { continue; }
+        if (ev.type === "meta") {
+          currentConvId = ev.conversation_id;
+        } else if (ev.type === "delta") {
+          if (!gotToken) { gotToken = true; bubble.innerHTML = ""; full = ""; }
+          full += ev.content;
+          // 每收到一个增量块就整段重渲染冒泡，实现瀑布流式输出
+          bubble.innerHTML = renderMarkdown(full);
+          const list = document.getElementById("msgList");
+          list.scrollTop = list.scrollHeight;
+        } else if (ev.type === "done") {
+          currentConvId = ev.conversation_id;
+          doneModel = ev.model || "";
+        } else if (ev.type === "error") {
+          throw new Error(ev.message || "请求失败");
+        }
+      }
+    }
+    if (!gotToken) bubble.innerHTML = renderMarkdown(full || "（无回复）");
+    if (doneModel) {
+      const m = document.createElement("div");
+      m.className = "msg-meta";
+      const isLoc = ["qwen2.5", "bge-m3"].some(k => doneModel.startsWith(k)); m.textContent = (isLoc ? "🖥 本地模型: " : "☁ 远程模型: ") + doneModel;
+      bubble.appendChild(m);
+    }
+    pendingAttachments = [];
+    renderAttachChips();
     loadConversations();
+    refreshRuntimeStatus().catch(() => {});
   } catch (e) {
-    appendMsg("assistant", "请求失败：" + e.message);
+    bubble.innerHTML = renderMarkdown("请求失败：" + e.message);
+    input.value = text;
   } finally {
-    btn.disabled = false; btn.textContent = "发送";
+    btn.disabled = false; btn.textContent = "↑";
   }
 }
 document.getElementById("chatInput").addEventListener("keydown", e => {
-  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendChat();
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    sendChat();
+  }
+});
+const chatMainEl = document.querySelector(".chat-main");
+if (chatMainEl) {
+  chatMainEl.addEventListener("dragover", e => e.preventDefault());
+  chatMainEl.addEventListener("drop", e => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+}
+document.getElementById("chatInput").addEventListener("paste", e => {
+  const files = (e.clipboardData && e.clipboardData.files) || [];
+  if (files.length) { e.preventDefault(); handleFiles(files); }
 });
 function sourceBadge(st) {
   if (st === "user_fact" || st === "user_confirmed") return `<span class="badge b-fact">${st}</span>`;
@@ -323,7 +930,7 @@ async function loadEvolution() {
   beliefs.forEach(b => {
     const c = document.createElement("div");
     c.className = "card";
-    c.innerHTML = `<div><span class="badge b-type">${b.topic}</span><span class="badge b-stat">${b.status}</span></div><div>${b.statement}</div>`;
+    c.innerHTML = `<div class="row"><div><span class="badge b-type">${b.topic}</span><span class="badge b-stat">${b.status}</span></div><button class="danger" onclick="deleteBelief('${b.belief_id}')">删除</button></div><div>${b.statement}</div>`;
     bEl.appendChild(c);
   });
 }
@@ -335,9 +942,119 @@ async function triggerConsolidate() {
   const res = await api("/api/v1/consolidate", { method: "POST" });
   document.getElementById("consolidateMsg").textContent = res.skipped ? "本次窗口已整理（幂等跳过）" : `整理完成，扫描 ${res.memories_scanned} 条记忆`;
 }
+function syncModelSelectors(models) {
+  const primary = (models && models.chat && models.chat.primary && models.chat.primary.model) || "";
+  const sel = document.getElementById("chatModelSelect");
+  if (sel && primary) {
+    const keep = sel.value;
+    sel.innerHTML = "";
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = "☁ 远程 · " + primary + "（设置中）";
+    sel.appendChild(auto);
+    ["qwen-plus", "qwen-max", "qwen-turbo", "deepseek-v3"].forEach(m => {
+      if (m === primary) return;
+      const o = document.createElement("option");
+      o.value = m; o.textContent = "☁ 远程 · " + m;
+      sel.appendChild(o);
+    });
+    [["qwen2.5:1.5b", "🖥 本地 · qwen2.5:1.5b"], ["qwen2.5vl:3b", "🖥 本地看图 · qwen2.5vl:3b"]].forEach(pair => {
+      const o = document.createElement("option");
+      o.value = pair[0]; o.textContent = pair[1];
+      sel.appendChild(o);
+    });
+    sel.value = (keep === "qwen2.5:1.5b" || keep === "qwen2.5vl:3b") ? keep : "";
+  }
+  const inp = document.getElementById("primaryModelInput");
+  if (inp && primary) inp.value = primary;
+}
+function onChatModelChange(sel) {
+  const v = sel.value;
+  if (!v) return;
+  // 本地模型只影响本条消息；选远程模型则立即写回为全局主模型，与设置中的输入保持联动
+  if (v === "qwen2.5:1.5b" || v === "qwen2.5vl:3b") return;
+  const inp = document.getElementById("primaryModelInput");
+  if (inp) inp.value = v;
+  saveModelConfig();
+}
+async function saveModelConfig() {
+  const pm = document.getElementById("primaryModelInput").value.trim();
+  const fb = document.getElementById("fallbackEnabledChk").checked;
+  const msg = document.getElementById("modelConfigMsg");
+  if (!pm) { msg.textContent = "模型名不能为空"; return; }
+  msg.textContent = "保存中...";
+  try {
+    const res = await api("/api/v1/models/config", {
+      method: "POST",
+      body: JSON.stringify({ primary_model: pm, fallback_enabled: fb })
+    });
+    document.getElementById("modelsBox").textContent = JSON.stringify(res, null, 2);
+    msg.textContent = "已保存：云端主模型 = " + pm + " · 本地 Ollama 降级 = " + (fb ? "开启" : "已关闭");
+    syncModelSelectors(res);
+    // 保存后立刻静默检测一次，右上角状态马上与真实可用性对齐，不再等下次发消息才翻转
+    await probeCloudModel({ silent: true });
+  } catch (e) {
+    msg.textContent = "保存失败：" + e.message;
+  }
+}
+async function probeCloudModel(opts = {}) {
+  const msg = document.getElementById("modelConfigMsg");
+  const btn = document.getElementById("probeCloudBtn");
+  if (msg) msg.textContent = "正在直连测试云端主模型...";
+  if (btn) { btn.disabled = true; btn.textContent = "检测中..."; }
+  try {
+    const res = await api("/api/v1/models/probe", { method: "POST" });
+    await refreshRuntimeStatus();
+    if (res.ok) {
+      if (msg) msg.textContent = "云端模型已恢复可用（" + res.model + "），已切回云端！";
+      if (!opts.silent) alert("云端模型 " + res.model + " 已恢复可用，欠费提示已清除！");
+    } else {
+      const tip = res.runtime_status && res.runtime_status.arrearage ? "云端模型仍处于欠费状态" : ("云端不可用：" + (res.error || ""));
+      if (msg) msg.textContent = tip;
+      if (!opts.silent) alert(tip);
+    }
+  } catch (e) {
+    if (msg) msg.textContent = "检测失败：" + e.message;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "检测云端"; }
+  }
+}
+async function deleteEvo(id) {
+  if (!confirm("确定删除这条认知演进记录吗？")) return;
+  await api(`/api/v1/evolutions/${id}`, { method: "DELETE" });
+  loadEvolution();
+}
+async function deleteBelief(id) {
+  if (!confirm("确定删除这条观点记录吗？")) return;
+  await api(`/api/v1/beliefs/${id}`, { method: "DELETE" });
+  loadEvolution();
+}
+async function editProfileItem(id, key) {
+  const val = prompt("请输入「" + key + "」的新值（支持普通文本或 JSON，如 [\"北京\",\"上海\"]）：");
+  if (val === null) return;
+  let parsed = val;
+  try { parsed = JSON.parse(val); } catch (e) {}
+  await api(`/api/v1/profile/${id}`, { method: "PUT", body: JSON.stringify({ value_json: parsed }) });
+  loadProfileAndModels();
+}
+async function deleteProfileItem(id) {
+  if (!confirm("确定删除这条用户画像吗？")) return;
+  await api(`/api/v1/profile/${id}`, { method: "DELETE" });
+  loadProfileAndModels();
+}
 async function loadProfileAndModels() {
   const [models, prof] = await Promise.all([api("/api/v1/models"), api("/api/v1/profile")]);
   document.getElementById("modelsBox").textContent = JSON.stringify(models, null, 2);
+  const pm = document.getElementById("primaryModelInput");
+  if (pm && models.chat && models.chat.primary) pm.value = models.chat.primary.model || "";
+  const fb = document.getElementById("fallbackEnabledChk");
+  if (fb && models.chat && models.chat.fallback) fb.checked = models.chat.fallback.enabled !== false;
+  syncModelSelectors(models);
+  const embEl = document.getElementById("embeddingModelText");
+  if (embEl && models.embedding) {
+    const isLocEmb = models.embedding.provider === "ollama";
+    embEl.textContent = (isLocEmb ? "🖥 本地 Ollama · " : "☁ 远程 · ") + models.embedding.model + " (" + models.embedding.dimensions + "维)";
+  }
   const el = document.getElementById("profileList");
   el.innerHTML = prof.length ? "" : "<div class='status-dot'>暂无画像条目</div>";
   prof.forEach(p => {
@@ -394,30 +1111,70 @@ async function loadSelfEditJobs() {
 function severityBadge(sev) {
   const colors = { high: "#7f1d1d", medium: "#78350f", low: "#1e3a8a", info: "#334155" };
   const label = { high: "高", medium: "中", low: "低", info: "信息" };
-  return "<span class="badge" style="background:" + (colors[sev] || colors.low) + ";color:#fff">" + (label[sev] || sev) + "</span>";
+  return `<span class="badge" style="background:${colors[sev] || colors.low};color:#fff">${label[sev] || sev}</span>`;
+}
+let reviewPollTimer = null;
+function stopReviewPoll() {
+  if (reviewPollTimer) { clearInterval(reviewPollTimer); reviewPollTimer = null; }
+}
+function ensureReviewPoll() {
+  if (reviewPollTimer) return;
+  reviewPollTimer = setInterval(() => { loadReviews().catch(() => {}); }, 2500);
+}
+function updateReviewProgress(latest) {
+  const wrap = document.getElementById("reviewProgressWrap");
+  const bar = document.getElementById("reviewProgressBar");
+  const txt = document.getElementById("reviewProgressText");
+  const pctEl = document.getElementById("reviewProgressPct");
+  const st = document.getElementById("reviewStatus");
+  const btn = document.getElementById("startReviewBtn");
+  const s = (latest && latest.summary) || {};
+  if (latest && (latest.status === "pending" || latest.status === "running")) {
+    wrap.style.display = "block";
+    const hasRealPct = latest.status === "running" && !!s.batches && s.percent !== undefined;
+    if (hasRealPct) {
+      bar.classList.remove("indeterminate");
+      bar.style.width = s.percent + "%";
+      pctEl.textContent = s.percent + "%";
+    } else {
+      // pending 或刚启动、后端尚未回写进度时显示不确定动画，不伪造百分比
+      bar.classList.add("indeterminate");
+      bar.style.width = "";
+      pctEl.textContent = latest.status === "pending" ? "排队中" : "进行中";
+    }
+    const cur = (s.current_files || []).join(", ");
+    txt.textContent = latest.status === "pending"
+      ? "任务排队中，等待 Worker 开始读取代码..."
+      : `正在审查第 ${s.completed_batches || 0} / ${s.batches || "?"} 批${cur ? " · " + cur : ""}（已发现 ${s.total || 0} 项）`;
+    st.textContent = "审查进行中，自动实时更新进度...";
+    if (btn) btn.disabled = true;
+    ensureReviewPoll();
+  } else {
+    bar.classList.remove("indeterminate");
+    stopReviewPoll();
+    wrap.style.display = "none";
+    if (btn) btn.disabled = false;
+    if (latest && latest.status === "completed") st.textContent = "最近一次审查已完成";
+    else if (latest && latest.status === "failed") st.textContent = "审查失败：" + (latest.error || "未知错误");
+  }
 }
 async function startReview() {
   const st = document.getElementById("reviewStatus");
-  st.textContent = "审查任务已提交，分批阅读代码中（通常需要 1~4 分钟）...";
-  const res = await api("/api/v1/selfreview/start", { method: "POST" });
-  const rid = res.review_id;
-  const timer = setInterval(async () => {
-    try {
-      const r = await api("/api/v1/selfreview/reviews/" + rid);
-      if (r.status === "completed" || r.status === "failed") {
-        clearInterval(timer);
-        st.textContent = r.status === "completed" ? "审查完成" : "审查失败：" + r.error;
-        loadReviews();
-      }
-    } catch (e) { }
-  }, 5000);
+  st.textContent = "正在提交审查任务...";
+  await api("/api/v1/selfreview/start", { method: "POST" });
+  await loadReviews();
 }
 async function loadReviews() {
   const list = await api("/api/v1/selfreview/reviews");
   const el = document.getElementById("reviewFindings");
   el.innerHTML = "";
-  if (!list.length) { el.textContent = "暂无审查报告，点击「立即审查我的代码」生成第一份。"; return; }
+  if (!list.length) {
+    updateReviewProgress(null);
+    el.textContent = "暂无审查报告，点击「立即审查我的代码」生成第一份。";
+    return;
+  }
   const latest = list[0];
+  updateReviewProgress(latest);
   const head = document.createElement("div");
   head.className = "card";
   const s = latest.summary || {};
@@ -426,7 +1183,7 @@ async function loadReviews() {
   (latest.findings || []).forEach(f => {
     const c = document.createElement("div");
     c.className = "card";
-    c.innerHTML = "<div>" + severityBadge(f.severity) + "<span class="badge b-type">" + f.category + "</span><span class="status-dot">" + f.file + "</span></div><div><strong>" + f.title + "</strong></div><div>" + (f.detail || "") + "</div><div class="status-dot">建议：" + (f.suggestion || "") + "</div>";
+    c.innerHTML = `<div>${severityBadge(f.severity)}<span class="badge b-type">${f.category}</span><span class="status-dot">${f.file}</span></div><div><strong>${f.title}</strong></div><div>${f.detail || ""}</div><div class="status-dot">建议：${f.suggestion || ""}</div>`;
     el.appendChild(c);
   });
 }
@@ -436,7 +1193,7 @@ async function consultCode() {
   const box = document.getElementById("consultAnswer");
   box.textContent = "思考中（会结合最新审查发现与相关代码回答）...";
   const res = await api("/api/v1/selfreview/consult", { method: "POST", body: JSON.stringify({ question: q }) });
-  box.textContent = res.answer;
+  box.innerHTML = renderMarkdown(res.answer);
 }
 if (TOKEN) initAll();
 

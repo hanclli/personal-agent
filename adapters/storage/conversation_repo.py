@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import desc, select
+from sqlalchemy import delete, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from adapters.storage.models import ConversationORM, MessageORM, UserORM
@@ -84,6 +84,22 @@ class SQLAlchemyConversationRepo:
             .offset(offset)
         )
         return [_to_conv_record(r) for r in result.scalars().all()]
+
+    async def delete_conversation(self, conversation_id: UUID) -> bool:
+        """删除会话及其全部消息，返回是否实际删到一行。"""
+        # 先删消息再删会话：即使数据库 FK cascade 配置与 ORM 定义不一致也能删干净
+        await self._session.execute(
+            delete(MessageORM).where(
+                MessageORM.conversation_id == conversation_id
+            )
+        )
+        result = await self._session.execute(
+            delete(ConversationORM).where(
+                ConversationORM.conversation_id == conversation_id
+            )
+        )
+        await self._session.commit()
+        return (result.rowcount or 0) > 0
 
     async def add_message(
         self,

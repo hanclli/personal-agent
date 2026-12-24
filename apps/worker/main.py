@@ -87,7 +87,23 @@ async def process_one_job() -> bool:
                 workspace = os.getenv("SELFEDIT_WORKSPACE", "/workspace")
                 review_repo = SQLAlchemySelfReviewRepo(session)
                 service = CodeReviewService(llm=llm, workspace_root=workspace)
-                outcome = await service.review_codebase()
+                review_id = UUID(payload["review_id"])
+
+                async def _on_progress(done: int, total: int, cur_files: list[str], found: int) -> None:
+                    pct = int(done * 100 / total) if total else 0
+                    await review_repo.update_review(
+                        review_id,
+                        status="running",
+                        summary={
+                            "completed_batches": done,
+                            "batches": total,
+                            "percent": pct,
+                            "current_files": cur_files[:3],
+                            "total": found,
+                        },
+                    )
+
+                outcome = await service.review_codebase(on_progress=_on_progress)
                 all_failed = outcome.batches > 0 and outcome.failed_batches >= outcome.batches
                 await review_repo.update_review(
                     UUID(payload["review_id"]),
@@ -107,6 +123,16 @@ async def process_one_job() -> bool:
             await queue.complete(job_id)
         except Exception as exc:
             logger.error("job=%s type=%s failed err=%s", job_id, job_type, type(exc).__name__)
+            # 代码自审最终重试失败时把审查记录同步置为 failed，避免页面永远卡在 pending
+            if job_type == "code_review" and job.get("attempts", 0) >= job.get("max_attempts", 3):
+                try:
+                    await SQLAlchemySelfReviewRepo(session).update_review(
+                        UUID(payload["review_id"]),
+                        status="failed",
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+                except Exception as upd_exc:
+                    logger.warning("mark review failed error type=%s", type(upd_exc).__name__)
             await queue.fail(job_id, f"{type(exc).__name__}: {exc}")
         return True
 

@@ -17,6 +17,7 @@ class ChatEndpointConfig(BaseModel):
     timeout: float = Field(default=60.0, gt=0)
     max_retries: int = Field(default=2, ge=0)
     temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    enabled: bool = True
 
 
 class ChatModelsConfig(BaseModel):
@@ -47,3 +48,10 @@ def load_models_config(path: str | Path | None = None) -> ModelsConfig:
         raise FileNotFoundError(f"Models config file not found: {target}")
     raw = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
     return ModelsConfig.model_validate(raw)
+
+
+def save_models_config(cfg: ModelsConfig, path: str | Path | None = None) -> None:
+    """将更新后的模型配置写回 YAML，使模型切换和本地降级开关持久生效。"""
+    target = Path(path or os.getenv("MODELS_CONFIG_PATH", "config/models.yaml"))
+    data = cfg.model_dump(exclude_none=True)
+    target.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")

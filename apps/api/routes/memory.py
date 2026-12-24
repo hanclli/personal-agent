@@ -1,3 +1,5 @@
+import json
+from sqlalchemy import text
 """记忆管理、经历查询、用户画像与个人数据导出 API（Phase 3）。"""
 from datetime import datetime
 from uuid import UUID
@@ -208,3 +210,42 @@ async def export_user_data(db: AsyncSession = Depends(get_db)) -> dict:
             for p in profile
         ],
     }
+
+
+class UpdateProfileItemRequest(BaseModel):
+    value_json: object
+
+
+@router.put("/profile/{item_id}")
+async def update_profile_item(
+    item_id: UUID,
+    body: UpdateProfileItemRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    res = await db.execute(
+        text(
+            "UPDATE user_profile_items "
+            "SET value_json = CAST(:val AS jsonb), source_type = 'user_confirmed', updated_at = NOW() "
+            "WHERE item_id = :id"
+        ),
+        {"id": item_id, "val": json.dumps(body.value_json, ensure_ascii=False)},
+    )
+    await db.commit()
+    if (res.rowcount or 0) == 0:
+        raise HTTPException(status_code=404, detail="Profile item not found")
+    return {"updated": True, "item_id": str(item_id), "value_json": body.value_json}
+
+
+@router.delete("/profile/{item_id}")
+async def delete_profile_item(
+    item_id: UUID,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    res = await db.execute(
+        text("DELETE FROM user_profile_items WHERE item_id = :id"),
+        {"id": item_id},
+    )
+    await db.commit()
+    if (res.rowcount or 0) == 0:
+        raise HTTPException(status_code=404, detail="Profile item not found")
+    return {"deleted": True, "item_id": str(item_id)}
