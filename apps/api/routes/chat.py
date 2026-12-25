@@ -14,6 +14,7 @@ from adapters.storage.conversation_repo import SQLAlchemyConversationRepo
 from adapters.storage.memory_repo import PostgresAsyncJobQueue, SQLAlchemyMemoryRepo
 from apps.api.deps import require_bearer_token
 from core.agent.chat_service import ChatAttachment, ChatService, ConversationNotFoundError
+from core.skills.loader import discover_skills
 from core.ports.llm import ChatMessage, ChatModelProvider, EmbeddingProvider
 from infrastructure.config.models_config import load_models_config, save_models_config
 from infrastructure.config.settings import get_settings
@@ -344,3 +345,18 @@ async def chat(
         usage=result.usage,
         retrieved_memory_ids=result.retrieved_memory_ids,
     )
+
+
+@router.get("/skills")
+async def list_installed_skills() -> list[dict]:
+    """返回当前 Personal Agent 已安装的技能清单。"""
+    return [
+        {
+            "name": s.name,
+            "display_name": s.display_name,
+            "version": s.version,
+            "description": s.description,
+            "path": s.path,
+        }
+        for s in discover_skills()
+    ]

@@ -351,6 +351,37 @@
     50% { margin-left: 65%; }
     100% { margin-left: 0; }
   }
+
+  /* Slash skill autocomplete popup */
+  .composer-wrap { position: relative; }
+  .skill-menu {
+    display: none;
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: calc(100% - 6px);
+    background: #ffffff;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 50;
+    padding: 4px;
+  }
+  .skill-menu.open { display: block; }
+  .skill-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .skill-opt:hover, .skill-opt.active { background: var(--accent-soft); }
+  .skill-opt-cmd { font-weight: 600; color: var(--accent); white-space: nowrap; }
+  .skill-opt-desc { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -363,6 +394,10 @@
     <button class="secondary" onclick="openSettings()" title="系统设置（Token、模型切换、本地 Ollama、数据导出）">⚙ 设置</button>
   </div>
 </header>
+<div id="globalErrBanner" style="display:none;background:#fdecee;color:#c9353f;border-bottom:1px solid #f5b5b2;padding:8px 20px;font-size:13px;align-items:center;justify-content:space-between;gap:12px;">
+  <span id="globalErrText"></span>
+  <button class="secondary" style="padding:2px 8px;font-size:12px;" onclick="hideGlobalError()">关闭</button>
+</div>
 
 <nav>
   <button class="tab active" onclick="switchTab('chat', this)">对话</button>
@@ -385,9 +420,10 @@
         <div class="msg assistant">欢迎使用 Personal Agent。请在顶部输入 API Token 并点击「连接」开始对话。</div>
       </div>
       <div class="composer-wrap">
+        <div id="skillMenu" class="skill-menu"></div>
         <div id="attachBar" class="attach-bar" style="border-top:none;background:transparent;padding:0 4px 6px;"></div>
         <div class="composer-box">
-          <textarea id="chatInput" placeholder="输入消息...（Enter 发送，Shift+Enter 换行，支持拖拽或粘贴文件）"></textarea>
+          <textarea id="chatInput" placeholder="输入消息...（输入 / 选择 Skill，Enter 发送，Shift+Enter 换行）"></textarea>
           <div class="composer-toolbar">
             <div class="composer-left">
               <span class="mode-pill">∞ Agent</span>
@@ -524,14 +560,40 @@ let TOKEN = localStorage.getItem("pa_token") || "";
 let currentConvId = null;
 let pendingAttachments = [];
 let autoProbeDone = false;
+let installedSkills = [];
+let skillMenuIdx = 0;
+let skillMatches = [];
 document.getElementById("tokenInput").value = TOKEN;
 
 function headers() {
   return { "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json" };
 }
+function showGlobalError(msg) {
+  const el = document.getElementById("globalErrBanner");
+  const txt = document.getElementById("globalErrText");
+  if (!el || !txt) return;
+  txt.textContent = "⚠ 请求异常：" + msg;
+  el.style.display = "flex";
+}
+function hideGlobalError() {
+  const el = document.getElementById("globalErrBanner");
+  if (el) el.style.display = "none";
+}
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
-  if (!res.ok) throw new Error("HTTP " + res.status + ": " + (await res.text()));
+  let res;
+  try {
+    res = await fetch(path, { ...opts, headers: { ...headers(), ...(opts.headers || {}) } });
+  } catch (netErr) {
+    showGlobalError("网络或后端服务不可达（" + netErr.message + "）");
+    throw netErr;
+  }
+  if (!res.ok) {
+    const body = (await res.text()).replace(/<[^>]+>/g, " ").trim().slice(0, 160);
+    const errMsg = "HTTP " + res.status + " (" + path + "): " + (body || res.statusText);
+    showGlobalError(errMsg);
+    throw new Error(errMsg);
+  }
+  hideGlobalError();
   return res.json();
 }
 function openSettings() {
@@ -601,11 +663,53 @@ async function initAll() {
       probeCloudModel({ silent: true });
     }
     await loadConversations();
+    loadInstalledSkills().catch(() => {});
     refreshRuntimeStatus();
   } catch (e) {
     document.getElementById("statusText").textContent = "连接失败（检查 Token）";
     document.getElementById("statusText").style.color = "#fca5a5";
   }
+}
+async function loadInstalledSkills() {
+  installedSkills = await api("/api/v1/skills");
+}
+function closeSkillMenu() {
+  const m = document.getElementById("skillMenu");
+  if (m) m.classList.remove("open");
+  skillMatches = [];
+  skillMenuIdx = 0;
+}
+function applySkillChoice(name) {
+  const input = document.getElementById("chatInput");
+  const cur = input.value;
+  const rest = cur.replace(/^\/[a-zA-Z0-9_-]*\s*/, "");
+  input.value = "/" + name + " " + rest;
+  closeSkillMenu();
+  input.focus();
+}
+function renderSkillMenu() {
+  const input = document.getElementById("chatInput");
+  const menu = document.getElementById("skillMenu");
+  if (!input || !menu) return;
+  const val = input.value;
+  const m = val.match(/^\/([a-zA-Z0-9_-]*)$/);
+  if (!m || !installedSkills.length) { closeSkillMenu(); return; }
+  const prefix = m[1].toLowerCase();
+  skillMatches = installedSkills.filter(s =>
+    s.name.toLowerCase().startsWith(prefix) ||
+    (s.display_name || "").toLowerCase().includes(prefix)
+  );
+  if (!skillMatches.length) { closeSkillMenu(); return; }
+  if (skillMenuIdx >= skillMatches.length) skillMenuIdx = 0;
+  menu.innerHTML = "";
+  skillMatches.forEach((s, idx) => {
+    const row = document.createElement("div");
+    row.className = "skill-opt" + (idx === skillMenuIdx ? " active" : "");
+    row.innerHTML = `<span class="skill-opt-cmd">/${escapeHtml(s.name)}</span><span>${escapeHtml(s.display_name)}</span><span class="skill-opt-desc">${escapeHtml(s.description || "")}</span>`;
+    row.onmousedown = (e) => { e.preventDefault(); applySkillChoice(s.name); };
+    menu.appendChild(row);
+  });
+  menu.classList.add("open");
 }
 async function loadConversations() {
   const list = await api("/api/v1/conversations");
@@ -847,7 +951,15 @@ async function sendChat() {
     btn.disabled = false; btn.textContent = "↑";
   }
 }
-document.getElementById("chatInput").addEventListener("keydown", e => {
+const chatInputEl = document.getElementById("chatInput");
+chatInputEl.addEventListener("input", renderSkillMenu);
+chatInputEl.addEventListener("keydown", e => {
+  if (skillMatches.length) {
+    if (e.key === "ArrowDown") { e.preventDefault(); skillMenuIdx = (skillMenuIdx + 1) % skillMatches.length; renderSkillMenu(); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); skillMenuIdx = (skillMenuIdx - 1 + skillMatches.length) % skillMatches.length; renderSkillMenu(); return; }
+    if ((e.key === "Enter" || e.key === "Tab") && !e.isComposing) { e.preventDefault(); applySkillChoice(skillMatches[skillMenuIdx].name); return; }
+    if (e.key === "Escape") { e.preventDefault(); closeSkillMenu(); return; }
+  }
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
     sendChat();

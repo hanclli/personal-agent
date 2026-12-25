@@ -4,6 +4,7 @@ import logging
 from uuid import UUID
 
 from core.context.builder import ContextBuilder
+from core.skills.loader import build_skill_context
 from core.ports.llm import ChatMessage, ChatModelProvider, EmbeddingProvider, StreamChunk
 from core.ports.memory import AsyncJobQueue, MemoryRepo
 from core.ports.storage import ConversationRepo
@@ -154,7 +155,9 @@ class ChatService:
             system_prompt = self._context_builder.build_system_prompt(
                 retrieved, profile_items
             )
-        return system_prompt + "\n\n" + CAPABILITY_PROMPT, retrieved_ids
+        skill_ctx = await build_skill_context(content)
+        extra = "\n\n" + skill_ctx if skill_ctx else ""
+        return system_prompt + "\n\n" + CAPABILITY_PROMPT + extra, retrieved_ids
 
     async def send_message_stream(
         self,
