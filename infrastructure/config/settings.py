@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     port: int = 8000
     log_level: str = "INFO"
 
+    # 是否开放 FastAPI 自动文档（/docs、/redoc、/openapi.json）。
+    # 默认关闭：公网部署时 Swagger UI 与 OpenAPI 会直接暴露全部接口结构、参数与模型定义，
+    # 既方便攻击者摸清攻击面，其前端组件的历史问题也可能被利用构造反射型 XSS。
+    # 本地调试确需看文档时，再显式设置环境变量 ENABLE_API_DOCS=true；线上 .env 不要开启。
+    enable_api_docs: bool = False
+
     # 接口访问鉴权 Token（Bearer）。Phase 1 为单 Token 模式，后续可扩展多用户。
     agent_api_token: str = ""
 

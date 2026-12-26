@@ -1,4 +1,6 @@
 """健康/就绪探针与受保护端点测试。"""
+import pytest
+
 import apps.api.main as main_module
 
 
@@ -43,3 +45,11 @@ def test_ready_503_when_db_down(client, monkeypatch):
     resp = client.get("/ready")
     assert resp.status_code == 503
     assert resp.json()["status"] == "not_ready"
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+def test_api_docs_endpoints_not_exposed_by_default(client, path):
+    # 安全回归：默认配置下 Swagger UI 与 OpenAPI 描述不得对外开放，防止接口结构泄露与反射型 XSS 利用面。
+    assert main_module.settings.enable_api_docs is False
+    resp = client.get(path)
+    assert resp.status_code == 404
