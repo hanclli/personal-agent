@@ -10,8 +10,8 @@ chat:
   fallback:
     provider: ollama
     base_url: http://ollama:11434/v1
-    model: qwen2.5:1.5b
-    timeout: 120.0
+    model: qwen2.5:14b
+    timeout: 300.0
     max_retries: 0
     temperature: 0.7
     enabled: true
